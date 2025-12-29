@@ -151,6 +151,3 @@ const QRPage = () => {
 };
 
 export default QRPage;
-};
-
-export default QRPage;
