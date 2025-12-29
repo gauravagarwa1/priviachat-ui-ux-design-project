@@ -1,1 +1,4 @@
 project_id = "veidlfbzioziywytssrg"
+
+[functions.translate-voice]
+verify_jwt = false
