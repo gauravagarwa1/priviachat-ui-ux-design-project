@@ -1,20 +1,24 @@
 import { useState } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { QrCode, Keyboard, Bell } from 'lucide-react';
+import { QrCode, Keyboard, Bell, ScanLine } from 'lucide-react';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { Card } from '@/components/ui/card';
+import { Button } from '@/components/ui/button';
 import { QRCodeDisplay } from '@/components/qr/QRCodeDisplay';
 import { EnterCodeForm } from '@/components/qr/EnterCodeForm';
+import { QRScanner } from '@/components/qr/QRScanner';
 import { ContactRequestCard } from '@/components/contacts/ContactRequestCard';
 import { BottomNav } from '@/components/navigation/BottomNav';
 import { useAppStore } from '@/store/useAppStore';
+import { useToast } from '@/hooks/use-toast';
 
 const QRPage = () => {
   const { contactRequests, addContactRequest } = useAppStore();
+  const [isScannerOpen, setIsScannerOpen] = useState(false);
+  const { toast } = useToast();
   const pendingRequests = contactRequests.filter((r) => r.status === 'pending');
 
   const handleCodeSubmit = (code: string) => {
-    // Simulate finding a user and sending request
     addContactRequest({
       id: Date.now().toString(),
       fromName: 'Unknown User',
@@ -22,6 +26,11 @@ const QRPage = () => {
       timestamp: new Date(),
       status: 'pending',
     });
+    toast({ title: "Request Sent", description: "Contact request sent successfully!" });
+  };
+
+  const handleScan = (code: string) => {
+    handleCodeSubmit(code);
   };
 
   return (
@@ -32,10 +41,22 @@ const QRPage = () => {
         animate={{ y: 0, opacity: 1 }}
         className="sticky top-0 z-40 glass border-b border-border/50 px-4 py-4"
       >
-        <h1 className="text-2xl font-bold">Add Contact</h1>
-        <p className="text-sm text-muted-foreground">
-          Share your QR code or enter a friend's code
-        </p>
+        <div className="flex items-center justify-between mb-4">
+          <div>
+            <h1 className="text-2xl font-bold">Add Contact</h1>
+            <p className="text-sm text-muted-foreground">
+              Share your QR code or scan a friend's
+            </p>
+          </div>
+          <Button
+            variant="soft"
+            size="icon"
+            onClick={() => setIsScannerOpen(true)}
+            className="rounded-full"
+          >
+            <ScanLine className="w-5 h-5" />
+          </Button>
+        </div>
       </motion.header>
 
       <div className="px-4 py-6">
@@ -115,8 +136,21 @@ const QRPage = () => {
       </div>
 
       <BottomNav />
+      
+      <AnimatePresence>
+        {isScannerOpen && (
+          <QRScanner
+            isOpen={isScannerOpen}
+            onClose={() => setIsScannerOpen(false)}
+            onScan={handleScan}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
+};
+
+export default QRPage;
 };
 
 export default QRPage;
