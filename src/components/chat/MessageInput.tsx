@@ -2,17 +2,20 @@ import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Image, Smile, Mic, Paintbrush } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { VoiceRecorder } from './VoiceRecorder';
 import { cn } from '@/lib/utils';
 
 interface MessageInputProps {
   onSend: (message: string) => void;
   onOpenDrawing: () => void;
   onImageSelect: (file: File) => void;
+  onVoiceSend: (audioBlob: Blob, transcript?: string, translation?: string) => void;
 }
 
-export const MessageInput = ({ onSend, onOpenDrawing, onImageSelect }: MessageInputProps) => {
+export const MessageInput = ({ onSend, onOpenDrawing, onImageSelect, onVoiceSend }: MessageInputProps) => {
   const [message, setMessage] = useState('');
   const [isFocused, setIsFocused] = useState(false);
+  const [isRecording, setIsRecording] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
   const handleSend = () => {
@@ -36,10 +39,15 @@ export const MessageInput = ({ onSend, onOpenDrawing, onImageSelect }: MessageIn
     }
   };
 
+  const handleVoiceSend = (audioBlob: Blob, transcript?: string, translation?: string) => {
+    onVoiceSend(audioBlob, transcript, translation);
+    setIsRecording(false);
+  };
+
   return (
     <motion.div
       className={cn(
-        'flex items-end gap-2 p-4 bg-card border-t border-border/50 transition-all',
+        'relative flex items-end gap-2 p-4 bg-card border-t border-border/50 transition-all',
         isFocused && 'shadow-soft'
       )}
     >
@@ -50,6 +58,15 @@ export const MessageInput = ({ onSend, onOpenDrawing, onImageSelect }: MessageIn
         accept="image/*"
         className="hidden"
       />
+
+      <AnimatePresence>
+        {isRecording && (
+          <VoiceRecorder
+            onSend={handleVoiceSend}
+            onCancel={() => setIsRecording(false)}
+          />
+        )}
+      </AnimatePresence>
 
       <div className="flex gap-1">
         <Button
@@ -122,6 +139,7 @@ export const MessageInput = ({ onSend, onOpenDrawing, onImageSelect }: MessageIn
               variant="neumorphic"
               size="icon"
               className="rounded-full"
+              onClick={() => setIsRecording(true)}
             >
               <Mic className="w-5 h-5 text-primary" />
             </Button>

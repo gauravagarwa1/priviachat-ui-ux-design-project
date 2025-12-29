@@ -6,15 +6,24 @@ import { Button } from '@/components/ui/button';
 import { ChatBubble } from '@/components/chat/ChatBubble';
 import { MessageInput } from '@/components/chat/MessageInput';
 import { DrawingCanvas } from '@/components/drawing/DrawingCanvas';
+import { CallScreen } from '@/components/call/CallScreen';
+import { ChatOptionsMenu } from '@/components/chat/ChatOptionsMenu';
+import { DisappearingMessagesModal } from '@/components/chat/DisappearingMessagesModal';
 import { useAppStore, Message } from '@/store/useAppStore';
+import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 const ChatPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { contacts, messages, addMessage } = useAppStore();
+  const { contacts, messages, addMessage, removeContact, updateContact } = useAppStore();
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
+  const [isCallActive, setIsCallActive] = useState(false);
+  const [isVideoCall, setIsVideoCall] = useState(false);
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isDisappearingModalOpen, setIsDisappearingModalOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const { toast } = useToast();
 
   const contact = contacts.find((c) => c.id === id);
   const chatMessages = messages[id || ''] || [];
@@ -32,6 +41,10 @@ const ChatPage = () => {
   }
 
   const handleSendMessage = (content: string) => {
+    const disappearsAt = contact.disappearingMessages 
+      ? new Date(Date.now() + contact.disappearingMessages * 1000) 
+      : undefined;
+    
     const newMessage: Message = {
       id: Date.now().toString(),
       content,
@@ -39,11 +52,16 @@ const ChatPage = () => {
       sender: 'me',
       timestamp: new Date(),
       status: 'sent',
+      disappearsAt,
     };
     addMessage(id!, newMessage);
   };
 
   const handleSendDrawing = (imageData: string) => {
+    const disappearsAt = contact.disappearingMessages 
+      ? new Date(Date.now() + contact.disappearingMessages * 1000) 
+      : undefined;
+
     const newMessage: Message = {
       id: Date.now().toString(),
       content: 'Sent a drawing',
@@ -52,6 +70,7 @@ const ChatPage = () => {
       timestamp: new Date(),
       status: 'sent',
       imageUrl: imageData,
+      disappearsAt,
     };
     addMessage(id!, newMessage);
   };
@@ -59,6 +78,10 @@ const ChatPage = () => {
   const handleImageSelect = (file: File) => {
     const reader = new FileReader();
     reader.onload = (e) => {
+      const disappearsAt = contact.disappearingMessages 
+        ? new Date(Date.now() + contact.disappearingMessages * 1000) 
+        : undefined;
+
       const newMessage: Message = {
         id: Date.now().toString(),
         content: 'Sent an image',
@@ -67,10 +90,73 @@ const ChatPage = () => {
         timestamp: new Date(),
         status: 'sent',
         imageUrl: e.target?.result as string,
+        disappearsAt,
       };
       addMessage(id!, newMessage);
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleVoiceSend = (audioBlob: Blob, transcript?: string, translation?: string) => {
+    const audioUrl = URL.createObjectURL(audioBlob);
+    const disappearsAt = contact.disappearingMessages 
+      ? new Date(Date.now() + contact.disappearingMessages * 1000) 
+      : undefined;
+
+    const newMessage: Message = {
+      id: Date.now().toString(),
+      content: transcript || 'Voice message',
+      type: 'voice',
+      sender: 'me',
+      timestamp: new Date(),
+      status: 'sent',
+      audioUrl,
+      transcript,
+      translation,
+      disappearsAt,
+    };
+    addMessage(id!, newMessage);
+  };
+
+  const handleCall = (video: boolean) => {
+    setIsVideoCall(video);
+    setIsCallActive(true);
+  };
+
+  const handleRemoveContact = () => {
+    removeContact(id!);
+    toast({
+      title: "Contact Removed",
+      description: `${contact.name} has been removed from your contacts.`,
+    });
+    navigate('/chats');
+  };
+
+  const handleToggleMute = () => {
+    updateContact(id!, { isMuted: !contact.isMuted });
+    toast({
+      title: contact.isMuted ? "Notifications Enabled" : "Notifications Muted",
+      description: contact.isMuted 
+        ? `You will receive notifications from ${contact.name}.`
+        : `Notifications from ${contact.name} are now muted.`,
+    });
+  };
+
+  const handleDisappearingChange = (seconds: number | null) => {
+    updateContact(id!, { disappearingMessages: seconds });
+    toast({
+      title: "Disappearing Messages",
+      description: seconds 
+        ? `Messages will disappear after ${formatTime(seconds)}.`
+        : "Disappearing messages turned off.",
+    });
+  };
+
+  const formatTime = (seconds: number) => {
+    if (seconds < 60) return `${seconds} seconds`;
+    if (seconds < 3600) return `${Math.floor(seconds / 60)} minutes`;
+    if (seconds < 86400) return `${Math.floor(seconds / 3600)} hours`;
+    return `${Math.floor(seconds / 86400)} days`;
   };
 
   return (
@@ -120,13 +206,13 @@ const ChatPage = () => {
           </div>
 
           <div className="flex gap-1">
-            <Button variant="ghost" size="icon-sm">
+            <Button variant="ghost" size="icon-sm" onClick={() => handleCall(false)}>
               <Phone className="w-5 h-5" />
             </Button>
-            <Button variant="ghost" size="icon-sm">
+            <Button variant="ghost" size="icon-sm" onClick={() => handleCall(true)}>
               <Video className="w-5 h-5" />
             </Button>
-            <Button variant="ghost" size="icon-sm">
+            <Button variant="ghost" size="icon-sm" onClick={() => setIsMenuOpen(true)}>
               <MoreVertical className="w-5 h-5" />
             </Button>
           </div>
@@ -148,6 +234,7 @@ const ChatPage = () => {
         onSend={handleSendMessage}
         onOpenDrawing={() => setIsDrawingOpen(true)}
         onImageSelect={handleImageSelect}
+        onVoiceSend={handleVoiceSend}
       />
 
       {/* Drawing Canvas */}
@@ -156,6 +243,48 @@ const ChatPage = () => {
         onClose={() => setIsDrawingOpen(false)}
         onSend={handleSendDrawing}
       />
+
+      {/* Call Screen */}
+      <AnimatePresence>
+        {isCallActive && (
+          <CallScreen
+            isOpen={isCallActive}
+            isVideo={isVideoCall}
+            contact={{ name: contact.name, avatar: contact.avatar }}
+            onEnd={() => setIsCallActive(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Options Menu */}
+      <AnimatePresence>
+        {isMenuOpen && (
+          <ChatOptionsMenu
+            isOpen={isMenuOpen}
+            onClose={() => setIsMenuOpen(false)}
+            onDisappearingMessages={() => {
+              setIsMenuOpen(false);
+              setIsDisappearingModalOpen(true);
+            }}
+            onRemoveContact={handleRemoveContact}
+            isMuted={contact.isMuted || false}
+            onToggleMute={handleToggleMute}
+            disappearingTime={contact.disappearingMessages || null}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Disappearing Messages Modal */}
+      <AnimatePresence>
+        {isDisappearingModalOpen && (
+          <DisappearingMessagesModal
+            isOpen={isDisappearingModalOpen}
+            onClose={() => setIsDisappearingModalOpen(false)}
+            currentSetting={contact.disappearingMessages || null}
+            onSelect={handleDisappearingChange}
+          />
+        )}
+      </AnimatePresence>
     </div>
   );
 };

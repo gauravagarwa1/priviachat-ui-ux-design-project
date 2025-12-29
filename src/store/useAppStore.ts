@@ -3,11 +3,15 @@ import { create } from 'zustand';
 export interface Message {
   id: string;
   content: string;
-  type: 'text' | 'image' | 'drawing';
+  type: 'text' | 'image' | 'drawing' | 'voice';
   sender: 'me' | 'other';
   timestamp: Date;
   status: 'sent' | 'delivered' | 'read';
   imageUrl?: string;
+  audioUrl?: string;
+  transcript?: string;
+  translation?: string;
+  disappearsAt?: Date;
 }
 
 export interface Contact {
@@ -18,6 +22,8 @@ export interface Contact {
   lastMessage?: string;
   lastMessageTime?: Date;
   unreadCount: number;
+  isMuted?: boolean;
+  disappearingMessages?: number | null; // seconds
 }
 
 export interface Folder {
@@ -54,6 +60,8 @@ interface AppState {
   // Contacts
   contacts: Contact[];
   addContact: (contact: Contact) => void;
+  removeContact: (id: string) => void;
+  updateContact: (id: string, updates: Partial<Contact>) => void;
 
   // Messages
   messages: Record<string, Message[]>;
@@ -140,6 +148,11 @@ export const useAppStore = create<AppState>((set, get) => ({
     },
   ],
   addContact: (contact) => set((state) => ({ contacts: [...state.contacts, contact] })),
+  removeContact: (id) => set((state) => ({ contacts: state.contacts.filter((c) => c.id !== id) })),
+  updateContact: (id, updates) =>
+    set((state) => ({
+      contacts: state.contacts.map((c) => (c.id === id ? { ...c, ...updates } : c)),
+    })),
 
   // Messages
   messages: {
