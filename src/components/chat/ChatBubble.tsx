@@ -2,23 +2,32 @@ import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Message, Reaction } from '@/store/useAppStore';
-import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield } from 'lucide-react';
+import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { EmojiPicker } from './EmojiPicker';
 import { MessageReactions } from './MessageReactions';
+import { ReadReceipts } from './ReadReceipts';
+import { QuotedMessage } from './QuotedMessage';
 
 interface ChatBubbleProps {
   message: Message;
   onReaction?: (messageId: string, emoji: string) => void;
+  onReply?: (message: Message) => void;
+  senderName?: string;
+  isGroup?: boolean;
 }
 
-export const ChatBubble = ({ message, onReaction }: ChatBubbleProps) => {
+export const ChatBubble = ({ message, onReaction, onReply, senderName, isGroup }: ChatBubbleProps) => {
   const isSent = message.sender === 'me';
   const [isPlaying, setIsPlaying] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+
+  const handleReply = () => {
+    onReply?.(message);
+  };
 
   const handlePlayPause = () => {
     if (!audioRef.current) return;
@@ -45,18 +54,25 @@ export const ChatBubble = ({ message, onReaction }: ChatBubbleProps) => {
       animate={{ opacity: 1, y: 0, scale: 1 }}
       className={cn('flex group', isSent ? 'justify-end' : 'justify-start')}
     >
-      <div className="relative">
-        {/* Reaction button */}
-        <button
-          onClick={() => setShowEmojiPicker(true)}
-          className={cn(
-            "absolute top-1/2 -translate-y-1/2 opacity-0 group-hover:opacity-100 transition-opacity",
-            "w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted",
-            isSent ? "-left-9" : "-right-9"
-          )}
-        >
-          <Smile className="w-4 h-4 text-muted-foreground" />
-        </button>
+      <div className="relative max-w-[75%]">
+        {/* Action buttons */}
+        <div className={cn(
+          "absolute top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity",
+          isSent ? "-left-16" : "-right-16"
+        )}>
+          <button
+            onClick={handleReply}
+            className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted"
+          >
+            <Reply className="w-4 h-4 text-muted-foreground" />
+          </button>
+          <button
+            onClick={() => setShowEmojiPicker(true)}
+            className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted"
+          >
+            <Smile className="w-4 h-4 text-muted-foreground" />
+          </button>
+        </div>
 
         {/* Emoji picker */}
         <EmojiPicker
@@ -68,12 +84,25 @@ export const ChatBubble = ({ message, onReaction }: ChatBubbleProps) => {
 
         <div
           className={cn(
-            'max-w-[75%] px-4 py-2.5 rounded-2xl relative',
+            'px-4 py-2.5 rounded-2xl relative',
             isSent
               ? 'bg-chat-sent text-chat-sent-foreground rounded-br-md shadow-neumorphic-sm'
               : 'bg-chat-received text-chat-received-foreground rounded-bl-md shadow-soft'
           )}
         >
+          {/* Sender name for group chats */}
+          {isGroup && message.sender === 'other' && senderName && (
+            <p className="text-xs font-medium text-primary mb-1">{senderName}</p>
+          )}
+
+          {/* Quoted/Reply message */}
+          {message.replyTo && (
+            <QuotedMessage
+              message={message.replyTo}
+              senderName={message.replyTo.sender === 'me' ? 'You' : senderName}
+              isSent={isSent}
+            />
+          )}
           {message.type === 'image' && message.imageUrl && (
             <img
               src={message.imageUrl}
@@ -168,6 +197,11 @@ export const ChatBubble = ({ message, onReaction }: ChatBubbleProps) => {
               </span>
             )}
           </div>
+
+          {/* Read receipts for group messages */}
+          {isGroup && isSent && message.seenBy && message.seenBy.length > 0 && (
+            <ReadReceipts seenByIds={message.seenBy} className="justify-end" />
+          )}
         </div>
 
         {/* Reactions */}
