@@ -10,6 +10,7 @@ import { CallScreen } from '@/components/call/CallScreen';
 import { ChatOptionsMenu } from '@/components/chat/ChatOptionsMenu';
 import { DisappearingMessagesModal } from '@/components/chat/DisappearingMessagesModal';
 import { EncryptionBadge } from '@/components/chat/EncryptionBadge';
+import { TypingIndicator } from '@/components/chat/TypingIndicator';
 import { useAppStore, Message } from '@/store/useAppStore';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -23,6 +24,7 @@ const ChatPage = () => {
   const [isVideoCall, setIsVideoCall] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDisappearingModalOpen, setIsDisappearingModalOpen] = useState(false);
+  const [replyTo, setReplyTo] = useState<Message | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -54,8 +56,14 @@ const ChatPage = () => {
       timestamp: new Date(),
       status: 'sent',
       disappearsAt,
+      replyTo: replyTo || undefined,
     };
     addMessage(id!, newMessage);
+    setReplyTo(null);
+  };
+
+  const handleReply = (message: Message) => {
+    setReplyTo(message);
   };
 
   const handleSendDrawing = (imageData: string) => {
@@ -228,9 +236,17 @@ const ChatPage = () => {
               key={message.id} 
               message={message} 
               onReaction={(messageId, emoji) => addReaction(id!, messageId, emoji)}
+              onReply={handleReply}
+              senderName={contact.name}
             />
           ))}
         </AnimatePresence>
+        
+        {/* Typing indicator */}
+        <AnimatePresence>
+          <TypingIndicator contactId={id} />
+        </AnimatePresence>
+        
         <div ref={messagesEndRef} />
       </div>
 
@@ -240,6 +256,9 @@ const ChatPage = () => {
         onOpenDrawing={() => setIsDrawingOpen(true)}
         onImageSelect={handleImageSelect}
         onVoiceSend={handleVoiceSend}
+        replyTo={replyTo}
+        onCancelReply={() => setReplyTo(null)}
+        replySenderName={contact.name}
       />
 
       {/* Drawing Canvas */}

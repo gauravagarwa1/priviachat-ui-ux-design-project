@@ -11,6 +11,7 @@ export interface Message {
   content: string;
   type: 'text' | 'image' | 'drawing' | 'voice';
   sender: 'me' | 'other';
+  senderId?: string; // For group messages
   timestamp: Date;
   status: 'sent' | 'delivered' | 'read';
   imageUrl?: string;
@@ -19,6 +20,8 @@ export interface Message {
   translation?: string;
   disappearsAt?: Date;
   reactions?: Reaction[];
+  replyTo?: Message; // For reply feature
+  seenBy?: string[]; // User IDs who have seen this message
 }
 
 export interface Contact {
@@ -44,6 +47,7 @@ export interface GroupChat {
   lastMessageTime?: Date;
   unreadCount: number;
   isEncrypted?: boolean;
+  typingUserIds?: string[]; // User IDs currently typing
 }
 
 export interface Folder {
@@ -86,6 +90,8 @@ interface AppState {
   // Messages
   messages: Record<string, Message[]>;
   addMessage: (contactId: string, message: Message) => void;
+  markMessageSeen: (chatId: string, messageId: string, userId: string) => void;
+  setGroupTyping: (groupId: string, userId: string, isTyping: boolean) => void;
   addReaction: (contactId: string, messageId: string, emoji: string) => void;
 
   // Folders
@@ -205,6 +211,33 @@ export const useAppStore = create<AppState>((set, get) => ({
         ...state.messages,
         [contactId]: [...(state.messages[contactId] || []), message],
       },
+    })),
+  markMessageSeen: (chatId, messageId, userId) =>
+    set((state) => {
+      const chatMessages = state.messages[chatId] || [];
+      return {
+        messages: {
+          ...state.messages,
+          [chatId]: chatMessages.map((msg) =>
+            msg.id === messageId
+              ? { ...msg, seenBy: [...(msg.seenBy || []), userId].filter((v, i, a) => a.indexOf(v) === i) }
+              : msg
+          ),
+        },
+      };
+    }),
+  setGroupTyping: (groupId, userId, isTyping) =>
+    set((state) => ({
+      groups: state.groups.map((g) => {
+        if (g.id !== groupId) return g;
+        const currentTyping = g.typingUserIds || [];
+        if (isTyping && !currentTyping.includes(userId)) {
+          return { ...g, typingUserIds: [...currentTyping, userId] };
+        } else if (!isTyping) {
+          return { ...g, typingUserIds: currentTyping.filter((id) => id !== userId) };
+        }
+        return g;
+      }),
     })),
   addReaction: (contactId, messageId, emoji) =>
     set((state) => {

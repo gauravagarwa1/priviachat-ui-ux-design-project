@@ -1,6 +1,6 @@
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
-import { Contact, GroupChat } from '@/store/useAppStore';
+import { Contact, GroupChat, useAppStore } from '@/store/useAppStore';
 import { format } from 'date-fns';
 import { ShieldCheck, Users } from 'lucide-react';
 import { GroupAvatar } from '@/components/groups/GroupAvatar';
@@ -13,12 +13,25 @@ interface ChatListItemProps {
 }
 
 export const ChatListItem = ({ contact, group, memberAvatars = [], onClick }: ChatListItemProps) => {
+  const { contacts } = useAppStore();
   const isGroup = !!group;
   const name = isGroup ? group.name : contact?.name || '';
   const lastMessage = isGroup ? group.lastMessage : contact?.lastMessage;
   const lastMessageTime = isGroup ? group.lastMessageTime : contact?.lastMessageTime;
   const unreadCount = isGroup ? group.unreadCount : contact?.unreadCount || 0;
   const isEncrypted = isGroup ? group.isEncrypted : contact?.isEncrypted;
+  
+  // Get typing users for group
+  const typingUsers = isGroup && group.typingUserIds 
+    ? contacts.filter(c => group.typingUserIds?.includes(c.id))
+    : [];
+  
+  const getTypingText = () => {
+    if (typingUsers.length === 0) return null;
+    if (typingUsers.length === 1) return `${typingUsers[0].name} is typing...`;
+    if (typingUsers.length === 2) return `${typingUsers[0].name} and ${typingUsers[1].name} are typing...`;
+    return `${typingUsers[0].name} and ${typingUsers.length - 1} others are typing...`;
+  };
 
   const formatTime = (date?: Date) => {
     if (!date) return '';
@@ -83,9 +96,15 @@ export const ChatListItem = ({ contact, group, memberAvatars = [], onClick }: Ch
         <div className="flex items-center justify-between mt-0.5">
           <p className={cn(
             'text-sm truncate',
-            !isGroup && contact?.status === 'typing' ? 'text-primary italic' : 'text-muted-foreground'
+            (!isGroup && contact?.status === 'typing') || (isGroup && typingUsers.length > 0)
+              ? 'text-primary italic' 
+              : 'text-muted-foreground'
           )}>
-            {!isGroup && contact?.status === 'typing' ? 'typing...' : lastMessage}
+            {!isGroup && contact?.status === 'typing' 
+              ? 'typing...' 
+              : isGroup && typingUsers.length > 0 
+                ? getTypingText()
+                : lastMessage}
           </p>
           {unreadCount > 0 && (
             <motion.span

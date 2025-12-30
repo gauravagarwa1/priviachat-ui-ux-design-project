@@ -3,6 +3,8 @@ import { motion, AnimatePresence } from 'framer-motion';
 import { Send, Image, Smile, Mic, Paintbrush } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { VoiceRecorder } from './VoiceRecorder';
+import { ReplyPreview } from './ReplyPreview';
+import { Message } from '@/store/useAppStore';
 import { cn } from '@/lib/utils';
 
 interface MessageInputProps {
@@ -10,9 +12,20 @@ interface MessageInputProps {
   onOpenDrawing: () => void;
   onImageSelect: (file: File) => void;
   onVoiceSend: (audioBlob: Blob, transcript?: string, translation?: string) => void;
+  replyTo?: Message | null;
+  onCancelReply?: () => void;
+  replySenderName?: string;
 }
 
-export const MessageInput = ({ onSend, onOpenDrawing, onImageSelect, onVoiceSend }: MessageInputProps) => {
+export const MessageInput = ({ 
+  onSend, 
+  onOpenDrawing, 
+  onImageSelect, 
+  onVoiceSend,
+  replyTo,
+  onCancelReply,
+  replySenderName
+}: MessageInputProps) => {
   const [message, setMessage] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
@@ -45,21 +58,33 @@ export const MessageInput = ({ onSend, onOpenDrawing, onImageSelect, onVoiceSend
   };
 
   return (
-    <motion.div
-      className={cn(
-        'relative flex items-end gap-2 p-4 bg-card border-t border-border/50 transition-all',
-        isFocused && 'shadow-soft'
-      )}
-    >
-      <input
-        type="file"
-        ref={fileInputRef}
-        onChange={handleFileChange}
-        accept="image/*"
-        className="hidden"
-      />
-
+    <div className="bg-card border-t border-border/50">
+      {/* Reply preview */}
       <AnimatePresence>
+        {replyTo && onCancelReply && (
+          <ReplyPreview 
+            replyTo={replyTo} 
+            senderName={replySenderName}
+            onCancel={onCancelReply} 
+          />
+        )}
+      </AnimatePresence>
+
+      <motion.div
+        className={cn(
+          'relative flex items-end gap-2 p-4 transition-all',
+          isFocused && 'shadow-soft'
+        )}
+      >
+        <input
+          type="file"
+          ref={fileInputRef}
+          onChange={handleFileChange}
+          accept="image/*"
+          className="hidden"
+        />
+
+        <AnimatePresence>
         {isRecording && (
           <VoiceRecorder
             onSend={handleVoiceSend}
@@ -146,6 +171,7 @@ export const MessageInput = ({ onSend, onOpenDrawing, onImageSelect, onVoiceSend
           </motion.div>
         )}
       </AnimatePresence>
-    </motion.div>
+      </motion.div>
+    </div>
   );
 };
