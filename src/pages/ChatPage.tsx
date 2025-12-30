@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Phone, Video, MoreVertical } from 'lucide-react';
+import { ArrowLeft, Phone, Video, MoreVertical, ShieldCheck } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ChatBubble } from '@/components/chat/ChatBubble';
 import { MessageInput } from '@/components/chat/MessageInput';
@@ -9,6 +9,7 @@ import { DrawingCanvas } from '@/components/drawing/DrawingCanvas';
 import { CallScreen } from '@/components/call/CallScreen';
 import { ChatOptionsMenu } from '@/components/chat/ChatOptionsMenu';
 import { DisappearingMessagesModal } from '@/components/chat/DisappearingMessagesModal';
+import { EncryptionBadge } from '@/components/chat/EncryptionBadge';
 import { useAppStore, Message } from '@/store/useAppStore';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -16,7 +17,7 @@ import { cn } from '@/lib/utils';
 const ChatPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { contacts, messages, addMessage, removeContact, updateContact } = useAppStore();
+  const { contacts, messages, addMessage, addReaction, removeContact, updateContact } = useAppStore();
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
   const [isCallActive, setIsCallActive] = useState(false);
   const [isVideoCall, setIsVideoCall] = useState(false);
@@ -223,7 +224,11 @@ const ChatPage = () => {
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         <AnimatePresence>
           {chatMessages.map((message) => (
-            <ChatBubble key={message.id} message={message} />
+            <ChatBubble 
+              key={message.id} 
+              message={message} 
+              onReaction={(messageId, emoji) => addReaction(id!, messageId, emoji)}
+            />
           ))}
         </AnimatePresence>
         <div ref={messagesEndRef} />
