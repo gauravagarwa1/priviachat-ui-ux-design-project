@@ -1,5 +1,11 @@
 import { create } from 'zustand';
 
+export interface Reaction {
+  emoji: string;
+  count: number;
+  reacted: boolean;
+}
+
 export interface Message {
   id: string;
   content: string;
@@ -12,6 +18,7 @@ export interface Message {
   transcript?: string;
   translation?: string;
   disappearsAt?: Date;
+  reactions?: Reaction[];
 }
 
 export interface Contact {
@@ -24,6 +31,19 @@ export interface Contact {
   unreadCount: number;
   isMuted?: boolean;
   disappearingMessages?: number | null; // seconds
+  isEncrypted?: boolean;
+}
+
+export interface GroupChat {
+  id: string;
+  name: string;
+  avatar?: string;
+  memberIds: string[];
+  createdAt: Date;
+  lastMessage?: string;
+  lastMessageTime?: Date;
+  unreadCount: number;
+  isEncrypted?: boolean;
 }
 
 export interface Folder {
@@ -66,6 +86,7 @@ interface AppState {
   // Messages
   messages: Record<string, Message[]>;
   addMessage: (contactId: string, message: Message) => void;
+  addReaction: (contactId: string, messageId: string, emoji: string) => void;
 
   // Folders
   folders: Folder[];
@@ -79,6 +100,12 @@ interface AppState {
   contactRequests: ContactRequest[];
   addContactRequest: (request: ContactRequest) => void;
   updateContactRequest: (id: string, status: 'accepted' | 'declined') => void;
+
+  // Groups
+  groups: GroupChat[];
+  addGroup: (group: GroupChat) => void;
+  updateGroup: (id: string, updates: Partial<GroupChat>) => void;
+  deleteGroup: (id: string) => void;
 
   // QR Code
   myCode: string;
@@ -179,6 +206,45 @@ export const useAppStore = create<AppState>((set, get) => ({
         [contactId]: [...(state.messages[contactId] || []), message],
       },
     })),
+  addReaction: (contactId, messageId, emoji) =>
+    set((state) => {
+      const chatMessages = state.messages[contactId] || [];
+      return {
+        messages: {
+          ...state.messages,
+          [contactId]: chatMessages.map((msg) => {
+            if (msg.id !== messageId) return msg;
+            const reactions = msg.reactions || [];
+            const existingIdx = reactions.findIndex((r) => r.emoji === emoji);
+            if (existingIdx >= 0) {
+              const existing = reactions[existingIdx];
+              if (existing.reacted) {
+                // Remove reaction
+                if (existing.count === 1) {
+                  return { ...msg, reactions: reactions.filter((_, i) => i !== existingIdx) };
+                }
+                return {
+                  ...msg,
+                  reactions: reactions.map((r, i) =>
+                    i === existingIdx ? { ...r, count: r.count - 1, reacted: false } : r
+                  ),
+                };
+              } else {
+                // Add reaction
+                return {
+                  ...msg,
+                  reactions: reactions.map((r, i) =>
+                    i === existingIdx ? { ...r, count: r.count + 1, reacted: true } : r
+                  ),
+                };
+              }
+            }
+            // New reaction
+            return { ...msg, reactions: [...reactions, { emoji, count: 1, reacted: true }] };
+          }),
+        },
+      };
+    }),
 
   // Folders
   folders: [
@@ -222,6 +288,26 @@ export const useAppStore = create<AppState>((set, get) => ({
     set((state) => ({
       contactRequests: state.contactRequests.map((r) => (r.id === id ? { ...r, status } : r)),
     })),
+
+  // Groups
+  groups: [
+    {
+      id: 'g1',
+      name: 'Project Team',
+      memberIds: ['1', '2', '3'],
+      createdAt: new Date(Date.now() - 1000 * 60 * 60 * 24 * 7),
+      lastMessage: 'Meeting tomorrow at 10am',
+      lastMessageTime: new Date(Date.now() - 1000 * 60 * 120),
+      unreadCount: 3,
+      isEncrypted: true,
+    },
+  ],
+  addGroup: (group) => set((state) => ({ groups: [...state.groups, group] })),
+  updateGroup: (id, updates) =>
+    set((state) => ({
+      groups: state.groups.map((g) => (g.id === id ? { ...g, ...updates } : g)),
+    })),
+  deleteGroup: (id) => set((state) => ({ groups: state.groups.filter((g) => g.id !== id) })),
 
   // QR Code
   myCode: generateCode(),
