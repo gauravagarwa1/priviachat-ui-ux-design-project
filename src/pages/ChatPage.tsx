@@ -1,7 +1,7 @@
 import { useState, useRef, useEffect } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
-import { ArrowLeft, Phone, Video, MoreVertical, ShieldCheck } from 'lucide-react';
+import { ArrowLeft, Phone, Video, MoreVertical, Search } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { ChatBubble } from '@/components/chat/ChatBubble';
 import { MessageInput } from '@/components/chat/MessageInput';
@@ -11,6 +11,8 @@ import { ChatOptionsMenu } from '@/components/chat/ChatOptionsMenu';
 import { DisappearingMessagesModal } from '@/components/chat/DisappearingMessagesModal';
 import { EncryptionBadge } from '@/components/chat/EncryptionBadge';
 import { TypingIndicator } from '@/components/chat/TypingIndicator';
+import { ForwardMessageModal } from '@/components/chat/ForwardMessageModal';
+import { MessageSearchModal } from '@/components/chat/MessageSearchModal';
 import { useAppStore, Message } from '@/store/useAppStore';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -25,6 +27,8 @@ const ChatPage = () => {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDisappearingModalOpen, setIsDisappearingModalOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
+  const [forwardMessage, setForwardMessage] = useState<Message | null>(null);
+  const [isSearchOpen, setIsSearchOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const { toast } = useToast();
 
@@ -64,6 +68,10 @@ const ChatPage = () => {
 
   const handleReply = (message: Message) => {
     setReplyTo(message);
+  };
+
+  const handleForward = (message: Message) => {
+    setForwardMessage(message);
   };
 
   const handleSendDrawing = (imageData: string) => {
@@ -215,6 +223,9 @@ const ChatPage = () => {
           </div>
 
           <div className="flex gap-1">
+            <Button variant="ghost" size="icon-sm" onClick={() => setIsSearchOpen(true)}>
+              <Search className="w-5 h-5" />
+            </Button>
             <Button variant="ghost" size="icon-sm" onClick={() => handleCall(false)}>
               <Phone className="w-5 h-5" />
             </Button>
@@ -237,6 +248,7 @@ const ChatPage = () => {
               message={message} 
               onReaction={(messageId, emoji) => addReaction(id!, messageId, emoji)}
               onReply={handleReply}
+              onForward={handleForward}
               senderName={contact.name}
             />
           ))}
@@ -309,6 +321,28 @@ const ChatPage = () => {
           />
         )}
       </AnimatePresence>
+
+      {/* Forward Modal */}
+      <AnimatePresence>
+        {forwardMessage && (
+          <ForwardMessageModal
+            isOpen={!!forwardMessage}
+            onClose={() => setForwardMessage(null)}
+            message={forwardMessage}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Search Modal */}
+      <MessageSearchModal
+        isOpen={isSearchOpen}
+        onClose={() => setIsSearchOpen(false)}
+        onSelectMessage={(chatId, messageId) => {
+          if (chatId !== id) {
+            navigate(`/chat/${chatId}`);
+          }
+        }}
+      />
     </div>
   );
 };
