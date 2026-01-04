@@ -1,4 +1,4 @@
-import { useState, useRef, useEffect } from 'react';
+import { useState, useRef, useEffect, useMemo } from 'react';
 import { useParams, useNavigate } from 'react-router-dom';
 import { motion, AnimatePresence } from 'framer-motion';
 import { ArrowLeft, Phone, Video, MoreVertical, Search } from 'lucide-react';
@@ -13,6 +13,8 @@ import { EncryptionBadge } from '@/components/chat/EncryptionBadge';
 import { TypingIndicator } from '@/components/chat/TypingIndicator';
 import { ForwardMessageModal } from '@/components/chat/ForwardMessageModal';
 import { MessageSearchModal } from '@/components/chat/MessageSearchModal';
+import { PinnedMessages } from '@/components/chat/PinnedMessages';
+import { VideoMeetingScreen } from '@/components/video/VideoMeetingScreen';
 import { useAppStore, Message } from '@/store/useAppStore';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
@@ -20,20 +22,27 @@ import { cn } from '@/lib/utils';
 const ChatPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { contacts, messages, addMessage, addReaction, removeContact, updateContact } = useAppStore();
+  const { contacts, messages, addMessage, addReaction, removeContact, updateContact, togglePinMessage } = useAppStore();
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
   const [isCallActive, setIsCallActive] = useState(false);
   const [isVideoCall, setIsVideoCall] = useState(false);
+  const [isVideoMeeting, setIsVideoMeeting] = useState(false);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isDisappearingModalOpen, setIsDisappearingModalOpen] = useState(false);
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [forwardMessage, setForwardMessage] = useState<Message | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const messagesEndRef = useRef<HTMLDivElement>(null);
+  const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const { toast } = useToast();
 
   const contact = contacts.find((c) => c.id === id);
   const chatMessages = messages[id || ''] || [];
+
+  // Get pinned messages
+  const pinnedMessages = useMemo(() => {
+    return chatMessages.filter(m => m.isPinned);
+  }, [chatMessages]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -72,6 +81,27 @@ const ChatPage = () => {
 
   const handleForward = (message: Message) => {
     setForwardMessage(message);
+  };
+
+  const handlePin = (message: Message) => {
+    togglePinMessage(id!, message.id);
+    toast({
+      title: message.isPinned ? "Message Unpinned" : "Message Pinned",
+      description: message.isPinned 
+        ? "The message has been unpinned." 
+        : "The message has been pinned to the top.",
+    });
+  };
+
+  const handleJumpToMessage = (messageId: string) => {
+    const element = messageRefs.current[messageId];
+    if (element) {
+      element.scrollIntoView({ behavior: 'smooth', block: 'center' });
+      element.classList.add('ring-2', 'ring-primary');
+      setTimeout(() => {
+        element.classList.remove('ring-2', 'ring-primary');
+      }, 2000);
+    }
   };
 
   const handleSendDrawing = (imageData: string) => {
@@ -137,7 +167,12 @@ const ChatPage = () => {
 
   const handleCall = (video: boolean) => {
     setIsVideoCall(video);
-    setIsCallActive(true);
+    if (video) {
+      // For video calls, open the full meeting screen
+      setIsVideoMeeting(true);
+    } else {
+      setIsCallActive(true);
+    }
   };
 
   const handleRemoveContact = () => {
@@ -239,18 +274,31 @@ const ChatPage = () => {
         </div>
       </motion.header>
 
+      {/* Pinned Messages */}
+      <PinnedMessages
+        messages={pinnedMessages}
+        onUnpin={(messageId) => togglePinMessage(id!, messageId)}
+        onJumpTo={handleJumpToMessage}
+      />
+
       {/* Messages */}
       <div className="flex-1 overflow-y-auto px-4 py-4 space-y-3">
         <AnimatePresence>
           {chatMessages.map((message) => (
-            <ChatBubble 
-              key={message.id} 
-              message={message} 
-              onReaction={(messageId, emoji) => addReaction(id!, messageId, emoji)}
-              onReply={handleReply}
-              onForward={handleForward}
-              senderName={contact.name}
-            />
+            <div
+              key={message.id}
+              ref={(el) => { messageRefs.current[message.id] = el; }}
+              className="transition-all duration-300"
+            >
+              <ChatBubble 
+                message={message} 
+                onReaction={(messageId, emoji) => addReaction(id!, messageId, emoji)}
+                onReply={handleReply}
+                onForward={handleForward}
+                onPin={handlePin}
+                senderName={contact.name}
+              />
+            </div>
           ))}
         </AnimatePresence>
         
@@ -280,7 +328,7 @@ const ChatPage = () => {
         onSend={handleSendDrawing}
       />
 
-      {/* Call Screen */}
+      {/* Voice Call Screen */}
       <AnimatePresence>
         {isCallActive && (
           <CallScreen
@@ -288,6 +336,17 @@ const ChatPage = () => {
             isVideo={isVideoCall}
             contact={{ name: contact.name, avatar: contact.avatar }}
             onEnd={() => setIsCallActive(false)}
+          />
+        )}
+      </AnimatePresence>
+
+      {/* Video Meeting Screen */}
+      <AnimatePresence>
+        {isVideoMeeting && (
+          <VideoMeetingScreen
+            isOpen={isVideoMeeting}
+            meetingId={`${id}-${Date.now()}`}
+            onEnd={() => setIsVideoMeeting(false)}
           />
         )}
       </AnimatePresence>
@@ -340,7 +399,10 @@ const ChatPage = () => {
         onSelectMessage={(chatId, messageId) => {
           if (chatId !== id) {
             navigate(`/chat/${chatId}`);
+          } else {
+            handleJumpToMessage(messageId);
           }
+          setIsSearchOpen(false);
         }}
       />
     </div>

@@ -2,24 +2,26 @@ import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Message, Reaction } from '@/store/useAppStore';
-import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward } from 'lucide-react';
+import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward, Pin } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { EmojiPicker } from './EmojiPicker';
 import { MessageReactions } from './MessageReactions';
 import { ReadReceipts } from './ReadReceipts';
 import { QuotedMessage } from './QuotedMessage';
+import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 
 interface ChatBubbleProps {
   message: Message;
   onReaction?: (messageId: string, emoji: string) => void;
   onReply?: (message: Message) => void;
   onForward?: (message: Message) => void;
+  onPin?: (message: Message) => void;
   senderName?: string;
   isGroup?: boolean;
 }
 
-export const ChatBubble = ({ message, onReaction, onReply, onForward, senderName, isGroup }: ChatBubbleProps) => {
+export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, senderName, isGroup }: ChatBubbleProps) => {
   const isSent = message.sender === 'me';
   const [isPlaying, setIsPlaying] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
@@ -32,6 +34,10 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, senderName
 
   const handleForward = () => {
     onForward?.(message);
+  };
+
+  const handlePin = () => {
+    onPin?.(message);
   };
 
   const handlePlayPause = () => {
@@ -60,10 +66,21 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, senderName
       className={cn('flex group', isSent ? 'justify-end' : 'justify-start')}
     >
       <div className="relative max-w-[75%]">
+        {/* Pinned indicator */}
+        {message.isPinned && (
+          <div className={cn(
+            "absolute -top-2 flex items-center gap-1 text-xs text-primary",
+            isSent ? "right-2" : "left-2"
+          )}>
+            <Pin className="w-3 h-3" />
+            <span>Pinned</span>
+          </div>
+        )}
+
         {/* Action buttons */}
         <div className={cn(
           "absolute top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity",
-          isSent ? "-left-24" : "-right-24"
+          isSent ? "-left-28" : "-right-28"
         )}>
           <button
             onClick={handleReply}
@@ -76,6 +93,15 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, senderName
             className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted"
           >
             <Forward className="w-4 h-4 text-muted-foreground" />
+          </button>
+          <button
+            onClick={handlePin}
+            className={cn(
+              "w-7 h-7 rounded-full flex items-center justify-center hover:bg-muted",
+              message.isPinned ? "bg-primary/20" : "bg-muted/80"
+            )}
+          >
+            <Pin className={cn("w-4 h-4", message.isPinned ? "text-primary" : "text-muted-foreground")} />
           </button>
           <button
             onClick={() => setShowEmojiPicker(true)}
@@ -133,43 +159,52 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, senderName
           )}
 
           {message.type === 'voice' && message.audioUrl && (
-            <div className="flex items-center gap-3 mb-2">
-              <audio
-                ref={audioRef}
-                src={message.audioUrl}
-                onEnded={() => setIsPlaying(false)}
-                className="hidden"
-              />
-              <Button
-                variant="ghost"
-                size="icon-sm"
-                onClick={handlePlayPause}
-                className="rounded-full bg-primary/20"
-              >
-                {isPlaying ? (
-                  <Pause className="w-4 h-4 text-primary" />
-                ) : (
-                  <Play className="w-4 h-4 text-primary" />
-                )}
-              </Button>
-              <div className="flex-1 h-8 bg-muted/50 rounded-lg flex items-center px-2">
-                {[...Array(15)].map((_, i) => (
-                  <div
-                    key={i}
-                    className="w-1 bg-primary/50 rounded-full mx-0.5"
-                    style={{ height: `${8 + Math.random() * 12}px` }}
+            <div className="mb-2">
+              {message.waveformData ? (
+                <VoiceMessagePlayer 
+                  audioUrl={message.audioUrl} 
+                  waveformData={message.waveformData}
+                />
+              ) : (
+                <div className="flex items-center gap-3">
+                  <audio
+                    ref={audioRef}
+                    src={message.audioUrl}
+                    onEnded={() => setIsPlaying(false)}
+                    className="hidden"
                   />
-                ))}
-              </div>
-              {message.translation && (
-                <Button
-                  variant="ghost"
-                  size="icon-sm"
-                  onClick={() => setShowTranslation(!showTranslation)}
-                  className={cn("rounded-full", showTranslation && "bg-primary/20")}
-                >
-                  <Languages className="w-4 h-4" />
-                </Button>
+                  <Button
+                    variant="ghost"
+                    size="icon-sm"
+                    onClick={handlePlayPause}
+                    className="rounded-full bg-primary/20"
+                  >
+                    {isPlaying ? (
+                      <Pause className="w-4 h-4 text-primary" />
+                    ) : (
+                      <Play className="w-4 h-4 text-primary" />
+                    )}
+                  </Button>
+                  <div className="flex-1 h-8 bg-muted/50 rounded-lg flex items-center px-2">
+                    {[...Array(15)].map((_, i) => (
+                      <div
+                        key={i}
+                        className="w-1 bg-primary/50 rounded-full mx-0.5"
+                        style={{ height: `${8 + Math.random() * 12}px` }}
+                      />
+                    ))}
+                  </div>
+                  {message.translation && (
+                    <Button
+                      variant="ghost"
+                      size="icon-sm"
+                      onClick={() => setShowTranslation(!showTranslation)}
+                      className={cn("rounded-full", showTranslation && "bg-primary/20")}
+                    >
+                      <Languages className="w-4 h-4" />
+                    </Button>
+                  )}
+                </div>
               )}
             </div>
           )}

@@ -16,12 +16,14 @@ export interface Message {
   status: 'sent' | 'delivered' | 'read';
   imageUrl?: string;
   audioUrl?: string;
+  waveformData?: number[]; // For voice message visualization
   transcript?: string;
   translation?: string;
   disappearsAt?: Date;
   reactions?: Reaction[];
   replyTo?: Message; // For reply feature
   seenBy?: string[]; // User IDs who have seen this message
+  isPinned?: boolean; // For pinned messages
 }
 
 export interface Contact {
@@ -92,6 +94,7 @@ interface AppState {
   addMessage: (contactId: string, message: Message) => void;
   markMessageSeen: (chatId: string, messageId: string, userId: string) => void;
   setGroupTyping: (groupId: string, userId: string, isTyping: boolean) => void;
+  togglePinMessage: (chatId: string, messageId: string) => void;
   addReaction: (contactId: string, messageId: string, emoji: string) => void;
 
   // Folders
@@ -239,6 +242,18 @@ export const useAppStore = create<AppState>((set, get) => ({
         return g;
       }),
     })),
+  togglePinMessage: (chatId, messageId) =>
+    set((state) => {
+      const chatMessages = state.messages[chatId] || [];
+      return {
+        messages: {
+          ...state.messages,
+          [chatId]: chatMessages.map((msg) =>
+            msg.id === messageId ? { ...msg, isPinned: !msg.isPinned } : msg
+          ),
+        },
+      };
+    }),
   addReaction: (contactId, messageId, emoji) =>
     set((state) => {
       const chatMessages = state.messages[contactId] || [];
