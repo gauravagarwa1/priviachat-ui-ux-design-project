@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Message, Reaction } from '@/store/useAppStore';
-import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply } from 'lucide-react';
+import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { EmojiPicker } from './EmojiPicker';
@@ -14,11 +14,12 @@ interface ChatBubbleProps {
   message: Message;
   onReaction?: (messageId: string, emoji: string) => void;
   onReply?: (message: Message) => void;
+  onForward?: (message: Message) => void;
   senderName?: string;
   isGroup?: boolean;
 }
 
-export const ChatBubble = ({ message, onReaction, onReply, senderName, isGroup }: ChatBubbleProps) => {
+export const ChatBubble = ({ message, onReaction, onReply, onForward, senderName, isGroup }: ChatBubbleProps) => {
   const isSent = message.sender === 'me';
   const [isPlaying, setIsPlaying] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
@@ -27,6 +28,10 @@ export const ChatBubble = ({ message, onReaction, onReply, senderName, isGroup }
 
   const handleReply = () => {
     onReply?.(message);
+  };
+
+  const handleForward = () => {
+    onForward?.(message);
   };
 
   const handlePlayPause = () => {
@@ -58,13 +63,19 @@ export const ChatBubble = ({ message, onReaction, onReply, senderName, isGroup }
         {/* Action buttons */}
         <div className={cn(
           "absolute top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity",
-          isSent ? "-left-16" : "-right-16"
+          isSent ? "-left-24" : "-right-24"
         )}>
           <button
             onClick={handleReply}
             className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted"
           >
             <Reply className="w-4 h-4 text-muted-foreground" />
+          </button>
+          <button
+            onClick={handleForward}
+            className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted"
+          >
+            <Forward className="w-4 h-4 text-muted-foreground" />
           </button>
           <button
             onClick={() => setShowEmojiPicker(true)}

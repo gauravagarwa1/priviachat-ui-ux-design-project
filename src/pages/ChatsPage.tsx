@@ -8,6 +8,7 @@ import { ChatListItem } from '@/components/chat/ChatListItem';
 import { BottomNav } from '@/components/navigation/BottomNav';
 import { CreateGroupModal } from '@/components/groups/CreateGroupModal';
 import { EncryptionBadge } from '@/components/chat/EncryptionBadge';
+import { MessageSearchModal } from '@/components/chat/MessageSearchModal';
 import { useAppStore, GroupChat } from '@/store/useAppStore';
 
 const ChatsPage = () => {
@@ -15,6 +16,7 @@ const ChatsPage = () => {
   const { contacts, groups, addGroup } = useAppStore();
   const [searchQuery, setSearchQuery] = useState('');
   const [showCreateGroup, setShowCreateGroup] = useState(false);
+  const [showMessageSearch, setShowMessageSearch] = useState(false);
 
   const filteredContacts = contacts.filter((contact) =>
     contact.name.toLowerCase().includes(searchQuery.toLowerCase())
@@ -65,10 +67,23 @@ const ChatsPage = () => {
               </Button>
             </div>
           </div>
-          <div className="relative">
+          <div className="relative flex-1">
             <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-muted-foreground" />
-            <Input value={searchQuery} onChange={(e) => setSearchQuery(e.target.value)} placeholder="Search chats..." className="pl-10 rounded-xl bg-muted/50 border-none" />
+            <Input 
+              value={searchQuery} 
+              onChange={(e) => setSearchQuery(e.target.value)} 
+              placeholder="Search chats..." 
+              className="pl-10 rounded-xl bg-muted/50 border-none" 
+            />
           </div>
+          <Button 
+            variant="outline" 
+            size="sm" 
+            onClick={() => setShowMessageSearch(true)}
+            className="rounded-xl text-xs"
+          >
+            Search Messages
+          </Button>
         </div>
       </motion.header>
 
@@ -89,6 +104,11 @@ const ChatsPage = () => {
       </div>
 
       <CreateGroupModal isOpen={showCreateGroup} onClose={() => setShowCreateGroup(false)} onCreateGroup={handleCreateGroup} />
+      <MessageSearchModal 
+        isOpen={showMessageSearch} 
+        onClose={() => setShowMessageSearch(false)}
+        onSelectMessage={(chatId) => navigate(`/chat/${chatId}`)}
+      />
       <BottomNav />
     </div>
   );
