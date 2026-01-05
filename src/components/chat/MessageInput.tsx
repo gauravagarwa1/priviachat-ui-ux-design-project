@@ -1,10 +1,11 @@
 import { useState, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Image, Smile, Mic, Paintbrush } from 'lucide-react';
+import { Send, Image, Smile, Mic, Paintbrush, Paperclip, Clock } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { VoiceRecorder } from './VoiceRecorder';
 import { ReplyPreview } from './ReplyPreview';
-import { Message } from '@/store/useAppStore';
+import { ScheduleMessageModal } from './ScheduleMessageModal';
+import { Message, FileData } from '@/store/useAppStore';
 import { cn } from '@/lib/utils';
 
 interface MessageInputProps {
@@ -12,6 +13,8 @@ interface MessageInputProps {
   onOpenDrawing: () => void;
   onImageSelect: (file: File) => void;
   onVoiceSend: (audioBlob: Blob, transcript?: string, translation?: string) => void;
+  onFileSend?: (file: File) => void;
+  onScheduleMessage?: (scheduledTime: Date, message: string) => void;
   replyTo?: Message | null;
   onCancelReply?: () => void;
   replySenderName?: string;
@@ -22,6 +25,8 @@ export const MessageInput = ({
   onOpenDrawing, 
   onImageSelect, 
   onVoiceSend,
+  onFileSend,
+  onScheduleMessage,
   replyTo,
   onCancelReply,
   replySenderName
@@ -29,7 +34,9 @@ export const MessageInput = ({
   const [message, setMessage] = useState('');
   const [isFocused, setIsFocused] = useState(false);
   const [isRecording, setIsRecording] = useState(false);
+  const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
+  const documentInputRef = useRef<HTMLInputElement>(null);
 
   const handleSend = () => {
     if (message.trim()) {
@@ -50,6 +57,18 @@ export const MessageInput = ({
     if (file) {
       onImageSelect(file);
     }
+  };
+
+  const handleDocumentChange = (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (file && onFileSend) {
+      onFileSend(file);
+    }
+  };
+
+  const handleSchedule = (scheduledTime: Date, scheduledMessage: string) => {
+    onScheduleMessage?.(scheduledTime, scheduledMessage);
+    setIsScheduleOpen(false);
   };
 
   const handleVoiceSend = (audioBlob: Blob, transcript?: string, translation?: string) => {
@@ -83,6 +102,13 @@ export const MessageInput = ({
           accept="image/*"
           className="hidden"
         />
+        <input
+          type="file"
+          ref={documentInputRef}
+          onChange={handleDocumentChange}
+          accept=".pdf,.doc,.docx,.xls,.xlsx,.txt,.zip,.rar"
+          className="hidden"
+        />
 
         <AnimatePresence>
         {isRecording && (
@@ -105,11 +131,29 @@ export const MessageInput = ({
         <Button
           variant="ghost"
           size="icon-sm"
+          onClick={() => documentInputRef.current?.click()}
+          className="text-muted-foreground hover:text-primary"
+        >
+          <Paperclip className="w-5 h-5" />
+        </Button>
+        <Button
+          variant="ghost"
+          size="icon-sm"
           onClick={onOpenDrawing}
           className="text-muted-foreground hover:text-primary"
         >
           <Paintbrush className="w-5 h-5" />
         </Button>
+        {onScheduleMessage && (
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            onClick={() => setIsScheduleOpen(true)}
+            className="text-muted-foreground hover:text-primary"
+          >
+            <Clock className="w-5 h-5" />
+          </Button>
+        )}
       </div>
 
       <div className="flex-1 relative">
@@ -172,6 +216,14 @@ export const MessageInput = ({
         )}
       </AnimatePresence>
       </motion.div>
+
+      {/* Schedule Message Modal */}
+      <ScheduleMessageModal
+        isOpen={isScheduleOpen}
+        onClose={() => setIsScheduleOpen(false)}
+        onSchedule={handleSchedule}
+        initialMessage={message}
+      />
     </div>
   );
 };

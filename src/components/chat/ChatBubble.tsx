@@ -2,7 +2,7 @@ import { useState, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Message, Reaction } from '@/store/useAppStore';
-import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward, Pin } from 'lucide-react';
+import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward, Pin, Clock } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { EmojiPicker } from './EmojiPicker';
@@ -10,6 +10,7 @@ import { MessageReactions } from './MessageReactions';
 import { ReadReceipts } from './ReadReceipts';
 import { QuotedMessage } from './QuotedMessage';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
+import { FileAttachment } from './FileAttachment';
 
 interface ChatBubbleProps {
   message: Message;
@@ -155,6 +156,13 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, sen
                 alt="Drawing"
                 className="rounded-lg max-w-full"
               />
+            </div>
+          )}
+
+          {/* File attachment */}
+          {message.type === 'file' && message.fileData && (
+            <div className="mb-2">
+              <FileAttachment file={message.fileData} isSent={isSent} />
             </div>
           )}
 
