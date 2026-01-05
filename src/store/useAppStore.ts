@@ -6,14 +6,30 @@ export interface Reaction {
   reacted: boolean;
 }
 
+export interface FileData {
+  name: string;
+  size: number;
+  type: string;
+  url: string;
+}
+
+export interface ScheduledMessage {
+  id: string;
+  content: string;
+  scheduledFor: Date;
+  chatId: string;
+  chatName?: string;
+  fileData?: FileData;
+}
+
 export interface Message {
   id: string;
   content: string;
-  type: 'text' | 'image' | 'drawing' | 'voice';
+  type: 'text' | 'image' | 'drawing' | 'voice' | 'file';
   sender: 'me' | 'other';
   senderId?: string; // For group messages
   timestamp: Date;
-  status: 'sent' | 'delivered' | 'read';
+  status: 'sent' | 'delivered' | 'read' | 'scheduled';
   imageUrl?: string;
   audioUrl?: string;
   waveformData?: number[]; // For voice message visualization
@@ -24,6 +40,8 @@ export interface Message {
   replyTo?: Message; // For reply feature
   seenBy?: string[]; // User IDs who have seen this message
   isPinned?: boolean; // For pinned messages
+  fileData?: FileData; // For file attachments
+  scheduledFor?: Date; // For scheduled messages
 }
 
 export interface Contact {
@@ -96,6 +114,12 @@ interface AppState {
   setGroupTyping: (groupId: string, userId: string, isTyping: boolean) => void;
   togglePinMessage: (chatId: string, messageId: string) => void;
   addReaction: (contactId: string, messageId: string, emoji: string) => void;
+
+  // Scheduled Messages
+  scheduledMessages: ScheduledMessage[];
+  addScheduledMessage: (message: ScheduledMessage) => void;
+  removeScheduledMessage: (id: string) => void;
+  sendScheduledMessage: (id: string) => void;
 
   // Folders
   folders: Folder[];
@@ -360,4 +384,36 @@ export const useAppStore = create<AppState>((set, get) => ({
   // QR Code
   myCode: generateCode(),
   refreshCode: () => set({ myCode: generateCode() }),
+
+  // Scheduled Messages
+  scheduledMessages: [],
+  addScheduledMessage: (message) => set((state) => ({ 
+    scheduledMessages: [...state.scheduledMessages, message] 
+  })),
+  removeScheduledMessage: (id) => set((state) => ({ 
+    scheduledMessages: state.scheduledMessages.filter((m) => m.id !== id) 
+  })),
+  sendScheduledMessage: (id) => {
+    const state = get();
+    const scheduled = state.scheduledMessages.find((m) => m.id === id);
+    if (!scheduled) return;
+    
+    const newMessage: Message = {
+      id: Date.now().toString(),
+      content: scheduled.content,
+      type: scheduled.fileData ? 'file' : 'text',
+      sender: 'me',
+      timestamp: new Date(),
+      status: 'sent',
+      fileData: scheduled.fileData,
+    };
+    
+    set((state) => ({
+      messages: {
+        ...state.messages,
+        [scheduled.chatId]: [...(state.messages[scheduled.chatId] || []), newMessage],
+      },
+      scheduledMessages: state.scheduledMessages.filter((m) => m.id !== id),
+    }));
+  },
 }));

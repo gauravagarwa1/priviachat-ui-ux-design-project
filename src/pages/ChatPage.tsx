@@ -14,15 +14,16 @@ import { TypingIndicator } from '@/components/chat/TypingIndicator';
 import { ForwardMessageModal } from '@/components/chat/ForwardMessageModal';
 import { MessageSearchModal } from '@/components/chat/MessageSearchModal';
 import { PinnedMessages } from '@/components/chat/PinnedMessages';
+import { ScheduledMessagesList } from '@/components/chat/ScheduledMessagesList';
 import { VideoMeetingScreen } from '@/components/video/VideoMeetingScreen';
-import { useAppStore, Message } from '@/store/useAppStore';
+import { useAppStore, Message, FileData } from '@/store/useAppStore';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 
 const ChatPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { contacts, messages, addMessage, addReaction, removeContact, updateContact, togglePinMessage } = useAppStore();
+  const { contacts, messages, addMessage, addReaction, removeContact, updateContact, togglePinMessage, scheduledMessages, addScheduledMessage, removeScheduledMessage } = useAppStore();
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
   const [isCallActive, setIsCallActive] = useState(false);
   const [isVideoCall, setIsVideoCall] = useState(false);
@@ -43,6 +44,11 @@ const ChatPage = () => {
   const pinnedMessages = useMemo(() => {
     return chatMessages.filter(m => m.isPinned);
   }, [chatMessages]);
+
+  // Get scheduled messages for this chat
+  const chatScheduledMessages = useMemo(() => {
+    return scheduledMessages.filter(m => m.chatId === id);
+  }, [scheduledMessages, id]);
 
   useEffect(() => {
     messagesEndRef.current?.scrollIntoView({ behavior: 'smooth' });
@@ -163,6 +169,49 @@ const ChatPage = () => {
       disappearsAt,
     };
     addMessage(id!, newMessage);
+  };
+
+  const handleFileSend = (file: File) => {
+    const reader = new FileReader();
+    reader.onload = (e) => {
+      const disappearsAt = contact.disappearingMessages 
+        ? new Date(Date.now() + contact.disappearingMessages * 1000) 
+        : undefined;
+
+      const fileData: FileData = {
+        name: file.name,
+        size: file.size,
+        type: file.type,
+        url: e.target?.result as string,
+      };
+
+      const newMessage: Message = {
+        id: Date.now().toString(),
+        content: `Sent a file: ${file.name}`,
+        type: 'file',
+        sender: 'me',
+        timestamp: new Date(),
+        status: 'sent',
+        fileData,
+        disappearsAt,
+      };
+      addMessage(id!, newMessage);
+    };
+    reader.readAsDataURL(file);
+  };
+
+  const handleScheduleMessage = (scheduledTime: Date, message: string) => {
+    addScheduledMessage({
+      id: Date.now().toString(),
+      content: message,
+      scheduledFor: scheduledTime,
+      chatId: id!,
+      chatName: contact.name,
+    });
+    toast({
+      title: "Message Scheduled",
+      description: `Your message will be sent at ${scheduledTime.toLocaleString()}.`,
+    });
   };
 
   const handleCall = (video: boolean) => {
@@ -310,12 +359,26 @@ const ChatPage = () => {
         <div ref={messagesEndRef} />
       </div>
 
+      {/* Scheduled Messages */}
+      <ScheduledMessagesList
+        messages={chatScheduledMessages}
+        onCancel={(msgId) => {
+          removeScheduledMessage(msgId);
+          toast({
+            title: "Scheduled Message Cancelled",
+            description: "The scheduled message has been removed.",
+          });
+        }}
+      />
+
       {/* Input */}
       <MessageInput
         onSend={handleSendMessage}
         onOpenDrawing={() => setIsDrawingOpen(true)}
         onImageSelect={handleImageSelect}
         onVoiceSend={handleVoiceSend}
+        onFileSend={handleFileSend}
+        onScheduleMessage={handleScheduleMessage}
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         replySenderName={contact.name}
