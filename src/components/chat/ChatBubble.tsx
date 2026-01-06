@@ -79,38 +79,50 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, sen
         )}
 
         {/* Action buttons */}
-        <div className={cn(
-          "absolute top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity",
-          isSent ? "-left-28" : "-right-28"
-        )}>
-          <button
+        <motion.div 
+          initial={{ opacity: 0, x: isSent ? 10 : -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          className={cn(
+            "absolute top-1/2 -translate-y-1/2 flex gap-1 opacity-0 group-hover:opacity-100 transition-opacity",
+            isSent ? "-left-28" : "-right-28"
+          )}
+        >
+          <motion.button
+            whileHover={{ scale: 1.15 }}
+            whileTap={{ scale: 0.9 }}
             onClick={handleReply}
-            className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted"
+            className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted shadow-sm"
           >
             <Reply className="w-4 h-4 text-muted-foreground" />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.15 }}
+            whileTap={{ scale: 0.9 }}
             onClick={handleForward}
-            className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted"
+            className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted shadow-sm"
           >
             <Forward className="w-4 h-4 text-muted-foreground" />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.15 }}
+            whileTap={{ scale: 0.9 }}
             onClick={handlePin}
             className={cn(
-              "w-7 h-7 rounded-full flex items-center justify-center hover:bg-muted",
+              "w-7 h-7 rounded-full flex items-center justify-center hover:bg-muted shadow-sm",
               message.isPinned ? "bg-primary/20" : "bg-muted/80"
             )}
           >
             <Pin className={cn("w-4 h-4", message.isPinned ? "text-primary" : "text-muted-foreground")} />
-          </button>
-          <button
+          </motion.button>
+          <motion.button
+            whileHover={{ scale: 1.15, rotate: [0, -10, 10, 0] }}
+            whileTap={{ scale: 0.9 }}
             onClick={() => setShowEmojiPicker(true)}
-            className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted"
+            className="w-7 h-7 rounded-full bg-muted/80 flex items-center justify-center hover:bg-muted shadow-sm"
           >
             <Smile className="w-4 h-4 text-muted-foreground" />
-          </button>
-        </div>
+          </motion.button>
+        </motion.div>
 
         {/* Emoji picker */}
         <EmojiPicker
