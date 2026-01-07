@@ -1,8 +1,8 @@
-import { useState, useRef, useCallback } from 'react';
+import { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Message, Reaction } from '@/store/useAppStore';
-import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward, Pin, Clock, Heart } from 'lucide-react';
+import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward, Pin, Heart, Copy, Trash2, Pencil, MoreHorizontal } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { EmojiPicker } from './EmojiPicker';
@@ -11,6 +11,10 @@ import { ReadReceipts } from './ReadReceipts';
 import { QuotedMessage } from './QuotedMessage';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 import { FileAttachment } from './FileAttachment';
+import { toast } from 'sonner';
+
+// Quick reaction emojis for long-press picker
+const QUICK_REACTIONS = ['❤️', '👍', '😂', '😮', '😢', '🙏'];
 
 interface ChatBubbleProps {
   message: Message;
@@ -18,42 +22,114 @@ interface ChatBubbleProps {
   onReply?: (message: Message) => void;
   onForward?: (message: Message) => void;
   onPin?: (message: Message) => void;
+  onDelete?: (messageId: string) => void;
+  onEdit?: (message: Message) => void;
   senderName?: string;
   isGroup?: boolean;
 }
 
-export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, senderName, isGroup }: ChatBubbleProps) => {
+export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onDelete, onEdit, senderName, isGroup }: ChatBubbleProps) => {
   const isSent = message.sender === 'me';
   const [isPlaying, setIsPlaying] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
   const [showHeartAnimation, setShowHeartAnimation] = useState(false);
+  const [showLongPressMenu, setShowLongPressMenu] = useState(false);
+  const [showContextMenu, setShowContextMenu] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastTapRef = useRef<number>(0);
+  const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const bubbleRef = useRef<HTMLDivElement>(null);
+
+  // Close menus when clicking outside
+  useEffect(() => {
+    const handleClickOutside = (e: MouseEvent) => {
+      if (bubbleRef.current && !bubbleRef.current.contains(e.target as Node)) {
+        setShowLongPressMenu(false);
+        setShowContextMenu(false);
+      }
+    };
+    
+    if (showLongPressMenu || showContextMenu) {
+      document.addEventListener('mousedown', handleClickOutside);
+      return () => document.removeEventListener('mousedown', handleClickOutside);
+    }
+  }, [showLongPressMenu, showContextMenu]);
+
+  const handleLongPressStart = useCallback(() => {
+    longPressTimerRef.current = setTimeout(() => {
+      setShowLongPressMenu(true);
+    }, 500);
+  }, []);
+
+  const handleLongPressEnd = useCallback(() => {
+    if (longPressTimerRef.current) {
+      clearTimeout(longPressTimerRef.current);
+      longPressTimerRef.current = null;
+    }
+  }, []);
+
+  const handleQuickReaction = useCallback((emoji: string) => {
+    onReaction?.(message.id, emoji);
+    setShowLongPressMenu(false);
+    setShowHeartAnimation(emoji === '❤️');
+    if (emoji === '❤️') {
+      setTimeout(() => setShowHeartAnimation(false), 1000);
+    }
+  }, [message.id, onReaction]);
 
   const handleDoubleTap = useCallback(() => {
+    if (showLongPressMenu || showContextMenu) return;
+    
     const now = Date.now();
     const DOUBLE_TAP_DELAY = 300;
     
     if (now - lastTapRef.current < DOUBLE_TAP_DELAY) {
-      // Double tap detected - react with heart
       onReaction?.(message.id, '❤️');
       setShowHeartAnimation(true);
       setTimeout(() => setShowHeartAnimation(false), 1000);
     }
     lastTapRef.current = now;
-  }, [message.id, onReaction]);
+  }, [message.id, onReaction, showLongPressMenu, showContextMenu]);
+
+  const handleCopy = useCallback(() => {
+    const textToCopy = message.type === 'voice' && message.transcript 
+      ? message.transcript 
+      : message.content;
+    navigator.clipboard.writeText(textToCopy);
+    toast.success('Message copied to clipboard');
+    setShowContextMenu(false);
+    setShowLongPressMenu(false);
+  }, [message]);
+
+  const handleDelete = useCallback(() => {
+    onDelete?.(message.id);
+    setShowContextMenu(false);
+    setShowLongPressMenu(false);
+  }, [message.id, onDelete]);
+
+  const handleEdit = useCallback(() => {
+    onEdit?.(message);
+    setShowContextMenu(false);
+    setShowLongPressMenu(false);
+  }, [message, onEdit]);
 
   const handleReply = () => {
     onReply?.(message);
+    setShowContextMenu(false);
+    setShowLongPressMenu(false);
   };
 
   const handleForward = () => {
     onForward?.(message);
+    setShowContextMenu(false);
+    setShowLongPressMenu(false);
   };
 
   const handlePin = () => {
     onPin?.(message);
+    setShowContextMenu(false);
+    setShowLongPressMenu(false);
   };
 
   const handlePlayPause = () => {
@@ -75,13 +151,88 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, sen
     setShowEmojiPicker(false);
   };
 
+  const handleMoreOptions = () => {
+    setShowContextMenu(true);
+    setShowLongPressMenu(false);
+  };
+
   return (
     <motion.div
       initial={{ opacity: 0, y: 10, scale: 0.95 }}
       animate={{ opacity: 1, y: 0, scale: 1 }}
       className={cn('flex group', isSent ? 'justify-end' : 'justify-start')}
     >
-      <div className="relative max-w-[75%]">
+      <div ref={bubbleRef} className="relative max-w-[75%]">
+        {/* Long-press reaction picker */}
+        <AnimatePresence>
+          {showLongPressMenu && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.8, y: 10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.8, y: 10 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+              className={cn(
+                "absolute -top-14 z-50 flex items-center gap-1 p-2 rounded-full bg-background/95 backdrop-blur-sm shadow-lg border border-border",
+                isSent ? "right-0" : "left-0"
+              )}
+            >
+              {QUICK_REACTIONS.map((emoji, index) => (
+                <motion.button
+                  key={emoji}
+                  initial={{ scale: 0, rotate: -180 }}
+                  animate={{ scale: 1, rotate: 0 }}
+                  transition={{ delay: index * 0.05, type: 'spring', stiffness: 500 }}
+                  whileHover={{ scale: 1.3 }}
+                  whileTap={{ scale: 0.9 }}
+                  onClick={() => handleQuickReaction(emoji)}
+                  className="w-9 h-9 flex items-center justify-center text-xl hover:bg-muted rounded-full transition-colors"
+                >
+                  {emoji}
+                </motion.button>
+              ))}
+              <motion.button
+                initial={{ scale: 0 }}
+                animate={{ scale: 1 }}
+                transition={{ delay: 0.3 }}
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.9 }}
+                onClick={handleMoreOptions}
+                className="w-9 h-9 flex items-center justify-center hover:bg-muted rounded-full transition-colors"
+              >
+                <MoreHorizontal className="w-5 h-5 text-muted-foreground" />
+              </motion.button>
+            </motion.div>
+          )}
+        </AnimatePresence>
+
+        {/* Context menu */}
+        <AnimatePresence>
+          {showContextMenu && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.9, y: -10 }}
+              animate={{ opacity: 1, scale: 1, y: 0 }}
+              exit={{ opacity: 0, scale: 0.9, y: -10 }}
+              transition={{ type: 'spring', stiffness: 400, damping: 25 }}
+              className={cn(
+                "absolute -top-2 z-50 min-w-[160px] p-1.5 rounded-xl bg-background/95 backdrop-blur-sm shadow-lg border border-border transform -translate-y-full",
+                isSent ? "right-0" : "left-0"
+              )}
+            >
+              <ContextMenuItem icon={Reply} label="Reply" onClick={handleReply} />
+              <ContextMenuItem icon={Copy} label="Copy" onClick={handleCopy} />
+              <ContextMenuItem icon={Forward} label="Forward" onClick={handleForward} />
+              <ContextMenuItem icon={Pin} label={message.isPinned ? "Unpin" : "Pin"} onClick={handlePin} />
+              {isSent && (
+                <>
+                  <ContextMenuItem icon={Pencil} label="Edit" onClick={handleEdit} />
+                  <div className="my-1 h-px bg-border" />
+                  <ContextMenuItem icon={Trash2} label="Delete" onClick={handleDelete} danger />
+                </>
+              )}
+            </motion.div>
+          )}
+        </AnimatePresence>
+
         {/* Pinned indicator */}
         {message.isPinned && (
           <div className={cn(
@@ -149,6 +300,15 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, sen
 
         <div
           onClick={handleDoubleTap}
+          onMouseDown={handleLongPressStart}
+          onMouseUp={handleLongPressEnd}
+          onMouseLeave={handleLongPressEnd}
+          onTouchStart={handleLongPressStart}
+          onTouchEnd={handleLongPressEnd}
+          onContextMenu={(e) => {
+            e.preventDefault();
+            setShowContextMenu(true);
+          }}
           className={cn(
             'px-4 py-2.5 rounded-2xl relative cursor-pointer select-none',
             isSent
@@ -323,3 +483,28 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, sen
     </motion.div>
   );
 };
+
+// Context menu item component
+interface ContextMenuItemProps {
+  icon: React.ElementType;
+  label: string;
+  onClick: () => void;
+  danger?: boolean;
+}
+
+const ContextMenuItem = ({ icon: Icon, label, onClick, danger }: ContextMenuItemProps) => (
+  <motion.button
+    whileHover={{ x: 2 }}
+    whileTap={{ scale: 0.98 }}
+    onClick={onClick}
+    className={cn(
+      "w-full flex items-center gap-3 px-3 py-2 rounded-lg text-sm transition-colors",
+      danger 
+        ? "text-destructive hover:bg-destructive/10" 
+        : "text-foreground hover:bg-muted"
+    )}
+  >
+    <Icon className="w-4 h-4" />
+    <span>{label}</span>
+  </motion.button>
+);
