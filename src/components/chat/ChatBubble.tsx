@@ -1,8 +1,8 @@
-import { useState, useRef } from 'react';
-import { motion } from 'framer-motion';
+import { useState, useRef, useCallback } from 'react';
+import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Message, Reaction } from '@/store/useAppStore';
-import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward, Pin, Clock } from 'lucide-react';
+import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward, Pin, Clock, Heart } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { EmojiPicker } from './EmojiPicker';
@@ -27,7 +27,22 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, sen
   const [isPlaying, setIsPlaying] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
   const [showEmojiPicker, setShowEmojiPicker] = useState(false);
+  const [showHeartAnimation, setShowHeartAnimation] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
+  const lastTapRef = useRef<number>(0);
+
+  const handleDoubleTap = useCallback(() => {
+    const now = Date.now();
+    const DOUBLE_TAP_DELAY = 300;
+    
+    if (now - lastTapRef.current < DOUBLE_TAP_DELAY) {
+      // Double tap detected - react with heart
+      onReaction?.(message.id, '❤️');
+      setShowHeartAnimation(true);
+      setTimeout(() => setShowHeartAnimation(false), 1000);
+    }
+    lastTapRef.current = now;
+  }, [message.id, onReaction]);
 
   const handleReply = () => {
     onReply?.(message);
@@ -133,13 +148,39 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, sen
         />
 
         <div
+          onClick={handleDoubleTap}
           className={cn(
-            'px-4 py-2.5 rounded-2xl relative',
+            'px-4 py-2.5 rounded-2xl relative cursor-pointer select-none',
             isSent
               ? 'bg-chat-sent text-chat-sent-foreground rounded-br-md shadow-neumorphic-sm'
               : 'bg-chat-received text-chat-received-foreground rounded-bl-md shadow-soft'
           )}
         >
+          {/* Double-tap heart animation */}
+          <AnimatePresence>
+            {showHeartAnimation && (
+              <motion.div
+                initial={{ scale: 0, opacity: 0 }}
+                animate={{ scale: [0, 1.5, 1], opacity: [0, 1, 1] }}
+                exit={{ scale: 0, opacity: 0 }}
+                transition={{ duration: 0.4, ease: 'easeOut' }}
+                className="absolute inset-0 flex items-center justify-center pointer-events-none z-50"
+              >
+                <motion.div
+                  animate={{ 
+                    scale: [1, 1.2, 1],
+                  }}
+                  transition={{ 
+                    duration: 0.3,
+                    repeat: 2,
+                    ease: 'easeInOut'
+                  }}
+                >
+                  <Heart className="w-12 h-12 text-red-500 fill-red-500 drop-shadow-lg" />
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
           {/* Sender name for group chats */}
           {isGroup && message.sender === 'other' && senderName && (
             <p className="text-xs font-medium text-primary mb-1">{senderName}</p>
