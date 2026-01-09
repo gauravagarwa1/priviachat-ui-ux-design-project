@@ -22,6 +22,11 @@ export interface ScheduledMessage {
   fileData?: FileData;
 }
 
+export interface EditHistoryEntry {
+  content: string;
+  editedAt: Date;
+}
+
 export interface Message {
   id: string;
   content: string;
@@ -42,6 +47,8 @@ export interface Message {
   isPinned?: boolean; // For pinned messages
   fileData?: FileData; // For file attachments
   scheduledFor?: Date; // For scheduled messages
+  isEdited?: boolean; // Whether message has been edited
+  editHistory?: EditHistoryEntry[]; // Previous versions of the message
 }
 
 export interface Contact {
@@ -114,6 +121,7 @@ interface AppState {
   setGroupTyping: (groupId: string, userId: string, isTyping: boolean) => void;
   togglePinMessage: (chatId: string, messageId: string) => void;
   addReaction: (contactId: string, messageId: string, emoji: string) => void;
+  editMessage: (chatId: string, messageId: string, newContent: string) => void;
 
   // Scheduled Messages
   scheduledMessages: ScheduledMessage[];
@@ -313,6 +321,28 @@ export const useAppStore = create<AppState>((set, get) => ({
             }
             // New reaction
             return { ...msg, reactions: [...reactions, { emoji, count: 1, reacted: true }] };
+          }),
+        },
+      };
+    }),
+  editMessage: (chatId, messageId, newContent) =>
+    set((state) => {
+      const chatMessages = state.messages[chatId] || [];
+      return {
+        messages: {
+          ...state.messages,
+          [chatId]: chatMessages.map((msg) => {
+            if (msg.id !== messageId) return msg;
+            const previousHistory = msg.editHistory || [];
+            return {
+              ...msg,
+              content: newContent,
+              isEdited: true,
+              editHistory: [
+                { content: msg.content, editedAt: new Date() },
+                ...previousHistory,
+              ],
+            };
           }),
         },
       };

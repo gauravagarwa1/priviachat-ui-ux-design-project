@@ -2,7 +2,7 @@ import { useState, useRef, useCallback, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import { cn } from '@/lib/utils';
 import { Message, Reaction } from '@/store/useAppStore';
-import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward, Pin, Heart, Copy, Trash2, Pencil, MoreHorizontal } from 'lucide-react';
+import { Check, CheckCheck, Play, Pause, Timer, Languages, Smile, Shield, Reply, Forward, Pin, Heart, Copy, Trash2, Pencil, MoreHorizontal, History } from 'lucide-react';
 import { format } from 'date-fns';
 import { Button } from '@/components/ui/button';
 import { EmojiPicker } from './EmojiPicker';
@@ -11,6 +11,8 @@ import { ReadReceipts } from './ReadReceipts';
 import { QuotedMessage } from './QuotedMessage';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 import { FileAttachment } from './FileAttachment';
+import { EditHistoryModal } from './EditHistoryModal';
+import { useHapticFeedback } from '@/hooks/useHapticFeedback';
 import { toast } from 'sonner';
 
 // Quick reaction emojis for long-press picker
@@ -36,10 +38,12 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
   const [showHeartAnimation, setShowHeartAnimation] = useState(false);
   const [showLongPressMenu, setShowLongPressMenu] = useState(false);
   const [showContextMenu, setShowContextMenu] = useState(false);
+  const [showEditHistory, setShowEditHistory] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastTapRef = useRef<number>(0);
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const haptic = useHapticFeedback();
 
   // Close menus when clicking outside
   useEffect(() => {
@@ -58,9 +62,10 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
 
   const handleLongPressStart = useCallback(() => {
     longPressTimerRef.current = setTimeout(() => {
+      haptic.impactMedium();
       setShowLongPressMenu(true);
     }, 500);
-  }, []);
+  }, [haptic]);
 
   const handleLongPressEnd = useCallback(() => {
     if (longPressTimerRef.current) {
@@ -70,13 +75,14 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
   }, []);
 
   const handleQuickReaction = useCallback((emoji: string) => {
+    haptic.impactLight();
     onReaction?.(message.id, emoji);
     setShowLongPressMenu(false);
     setShowHeartAnimation(emoji === '❤️');
     if (emoji === '❤️') {
       setTimeout(() => setShowHeartAnimation(false), 1000);
     }
-  }, [message.id, onReaction]);
+  }, [message.id, onReaction, haptic]);
 
   const handleDoubleTap = useCallback(() => {
     if (showLongPressMenu || showContextMenu) return;
@@ -85,14 +91,16 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
     const DOUBLE_TAP_DELAY = 300;
     
     if (now - lastTapRef.current < DOUBLE_TAP_DELAY) {
+      haptic.notificationSuccess();
       onReaction?.(message.id, '❤️');
       setShowHeartAnimation(true);
       setTimeout(() => setShowHeartAnimation(false), 1000);
     }
     lastTapRef.current = now;
-  }, [message.id, onReaction, showLongPressMenu, showContextMenu]);
+  }, [message.id, onReaction, showLongPressMenu, showContextMenu, haptic]);
 
   const handleCopy = useCallback(() => {
+    haptic.selectionChanged();
     const textToCopy = message.type === 'voice' && message.transcript 
       ? message.transcript 
       : message.content;
@@ -100,19 +108,21 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
     toast.success('Message copied to clipboard');
     setShowContextMenu(false);
     setShowLongPressMenu(false);
-  }, [message]);
+  }, [message, haptic]);
 
   const handleDelete = useCallback(() => {
+    haptic.notificationWarning();
     onDelete?.(message.id);
     setShowContextMenu(false);
     setShowLongPressMenu(false);
-  }, [message.id, onDelete]);
+  }, [message.id, onDelete, haptic]);
 
   const handleEdit = useCallback(() => {
+    haptic.selectionChanged();
     onEdit?.(message);
     setShowContextMenu(false);
     setShowLongPressMenu(false);
-  }, [message, onEdit]);
+  }, [message, onEdit, haptic]);
 
   const handleReply = () => {
     onReply?.(message);
@@ -449,6 +459,22 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
             {message.disappearsAt && (
               <Timer className="w-3 h-3 text-muted-foreground" />
             )}
+            {/* Edited indicator */}
+            {message.isEdited && (
+              <motion.button
+                whileHover={{ scale: 1.1 }}
+                whileTap={{ scale: 0.95 }}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  haptic.selectionChanged();
+                  setShowEditHistory(true);
+                }}
+                className="flex items-center gap-0.5 text-muted-foreground hover:text-foreground transition-colors"
+              >
+                <Pencil className="w-2.5 h-2.5" />
+                <span className="text-[10px]">edited</span>
+              </motion.button>
+            )}
             <span className="text-[10px] text-muted-foreground">
               {format(message.timestamp, 'HH:mm')}
             </span>
@@ -479,6 +505,14 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
             isSent={isSent}
           />
         )}
+
+        {/* Edit History Modal */}
+        <EditHistoryModal
+          isOpen={showEditHistory}
+          onClose={() => setShowEditHistory(false)}
+          currentContent={message.content}
+          editHistory={message.editHistory || []}
+        />
       </div>
     </motion.div>
   );
