@@ -1,6 +1,6 @@
-import { useState, useRef } from 'react';
+import { useState, useRef, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Send, Image, Smile, Mic, Paintbrush, Paperclip, Clock } from 'lucide-react';
+import { Send, Image, Smile, Mic, Paintbrush, Paperclip, Clock, X, Pencil } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { VoiceRecorder } from './VoiceRecorder';
 import { ReplyPreview } from './ReplyPreview';
@@ -18,6 +18,8 @@ interface MessageInputProps {
   replyTo?: Message | null;
   onCancelReply?: () => void;
   replySenderName?: string;
+  editingMessage?: Message | null;
+  onCancelEdit?: () => void;
 }
 
 export const MessageInput = ({ 
@@ -29,7 +31,9 @@ export const MessageInput = ({
   onScheduleMessage,
   replyTo,
   onCancelReply,
-  replySenderName
+  replySenderName,
+  editingMessage,
+  onCancelEdit,
 }: MessageInputProps) => {
   const [message, setMessage] = useState('');
   const [isFocused, setIsFocused] = useState(false);
@@ -37,12 +41,26 @@ export const MessageInput = ({
   const [isScheduleOpen, setIsScheduleOpen] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const documentInputRef = useRef<HTMLInputElement>(null);
+  const textareaRef = useRef<HTMLTextAreaElement>(null);
+
+  // Handle editing mode - populate textarea with message content
+  useEffect(() => {
+    if (editingMessage) {
+      setMessage(editingMessage.content);
+      textareaRef.current?.focus();
+    }
+  }, [editingMessage]);
 
   const handleSend = () => {
     if (message.trim()) {
       onSend(message.trim());
       setMessage('');
     }
+  };
+
+  const handleCancelEdit = () => {
+    setMessage('');
+    onCancelEdit?.();
   };
 
   const handleKeyPress = (e: React.KeyboardEvent) => {
@@ -78,6 +96,37 @@ export const MessageInput = ({
 
   return (
     <div className="bg-card border-t border-border/50">
+      {/* Editing preview */}
+      <AnimatePresence>
+        {editingMessage && (
+          <motion.div
+            initial={{ height: 0, opacity: 0 }}
+            animate={{ height: 'auto', opacity: 1 }}
+            exit={{ height: 0, opacity: 0 }}
+            className="px-4 pt-3 pb-0 flex items-center gap-2 border-b border-border/30"
+          >
+            <div className="w-1 h-8 rounded-full bg-primary" />
+            <div className="flex-1 min-w-0">
+              <div className="flex items-center gap-1 text-primary">
+                <Pencil className="w-3 h-3" />
+                <span className="text-xs font-medium">Editing message</span>
+              </div>
+              <p className="text-sm text-muted-foreground truncate">
+                {editingMessage.content}
+              </p>
+            </div>
+            <Button
+              variant="ghost"
+              size="icon-sm"
+              onClick={handleCancelEdit}
+              className="text-muted-foreground hover:text-foreground"
+            >
+              <X className="w-4 h-4" />
+            </Button>
+          </motion.div>
+        )}
+      </AnimatePresence>
+
       {/* Reply preview */}
       <AnimatePresence>
         {replyTo && onCancelReply && (
@@ -158,17 +207,19 @@ export const MessageInput = ({
 
       <div className="flex-1 relative">
         <textarea
+          ref={textareaRef}
           value={message}
           onChange={(e) => setMessage(e.target.value)}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
           onKeyDown={handleKeyPress}
-          placeholder="Type a message..."
+          placeholder={editingMessage ? "Edit your message..." : "Type a message..."}
           rows={1}
           className={cn(
             'w-full px-4 py-2.5 rounded-2xl bg-muted/50 border-2 border-transparent resize-none transition-all',
             'placeholder:text-muted-foreground/60 focus:outline-none focus:border-primary/30',
-            'max-h-32'
+            'max-h-32',
+            editingMessage && 'border-primary/30 bg-primary/5'
           )}
           style={{ minHeight: '44px' }}
         />

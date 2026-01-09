@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 const ChatPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { contacts, messages, addMessage, addReaction, removeContact, updateContact, togglePinMessage, scheduledMessages, addScheduledMessage, removeScheduledMessage } = useAppStore();
+  const { contacts, messages, addMessage, addReaction, removeContact, updateContact, togglePinMessage, scheduledMessages, addScheduledMessage, removeScheduledMessage, editMessage } = useAppStore();
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
   const [isCallActive, setIsCallActive] = useState(false);
   const [isVideoCall, setIsVideoCall] = useState(false);
@@ -33,6 +33,7 @@ const ChatPage = () => {
   const [replyTo, setReplyTo] = useState<Message | null>(null);
   const [forwardMessage, setForwardMessage] = useState<Message | null>(null);
   const [isSearchOpen, setIsSearchOpen] = useState(false);
+  const [editingMessage, setEditingMessage] = useState<Message | null>(null);
   const messagesEndRef = useRef<HTMLDivElement>(null);
   const messageRefs = useRef<Record<string, HTMLDivElement | null>>({});
   const { toast } = useToast();
@@ -63,6 +64,17 @@ const ChatPage = () => {
   }
 
   const handleSendMessage = (content: string) => {
+    // If editing a message, update it instead of creating new
+    if (editingMessage) {
+      editMessage(id!, editingMessage.id, content);
+      setEditingMessage(null);
+      toast({
+        title: "Message Edited",
+        description: "Your message has been updated.",
+      });
+      return;
+    }
+
     const disappearsAt = contact.disappearingMessages 
       ? new Date(Date.now() + contact.disappearingMessages * 1000) 
       : undefined;
@@ -79,6 +91,11 @@ const ChatPage = () => {
     };
     addMessage(id!, newMessage);
     setReplyTo(null);
+  };
+
+  const handleEdit = (message: Message) => {
+    setEditingMessage(message);
+    // Focus will happen automatically through MessageInput
   };
 
   const handleReply = (message: Message) => {
@@ -345,6 +362,7 @@ const ChatPage = () => {
                 onReply={handleReply}
                 onForward={handleForward}
                 onPin={handlePin}
+                onEdit={handleEdit}
                 senderName={contact.name}
               />
             </div>
@@ -382,6 +400,8 @@ const ChatPage = () => {
         replyTo={replyTo}
         onCancelReply={() => setReplyTo(null)}
         replySenderName={contact.name}
+        editingMessage={editingMessage}
+        onCancelEdit={() => setEditingMessage(null)}
       />
 
       {/* Drawing Canvas */}
