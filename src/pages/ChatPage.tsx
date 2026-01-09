@@ -23,7 +23,7 @@ import { cn } from '@/lib/utils';
 const ChatPage = () => {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
-  const { contacts, messages, addMessage, addReaction, removeContact, updateContact, togglePinMessage, scheduledMessages, addScheduledMessage, removeScheduledMessage, editMessage } = useAppStore();
+  const { contacts, messages, addMessage, addReaction, removeContact, updateContact, togglePinMessage, scheduledMessages, addScheduledMessage, removeScheduledMessage, editMessage, deleteMessageForMe, deleteMessageForEveryone } = useAppStore();
   const [isDrawingOpen, setIsDrawingOpen] = useState(false);
   const [isCallActive, setIsCallActive] = useState(false);
   const [isVideoCall, setIsVideoCall] = useState(false);
@@ -363,6 +363,8 @@ const ChatPage = () => {
                 onForward={handleForward}
                 onPin={handlePin}
                 onEdit={handleEdit}
+                onDeleteForMe={(messageId) => deleteMessageForMe(id!, messageId)}
+                onDeleteForEveryone={(messageId) => deleteMessageForEveryone(id!, messageId)}
                 senderName={contact.name}
               />
             </div>

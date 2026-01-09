@@ -12,6 +12,7 @@ import { QuotedMessage } from './QuotedMessage';
 import { VoiceMessagePlayer } from './VoiceMessagePlayer';
 import { FileAttachment } from './FileAttachment';
 import { EditHistoryModal } from './EditHistoryModal';
+import { DeleteMessageModal } from './DeleteMessageModal';
 import { useHapticFeedback } from '@/hooks/useHapticFeedback';
 import { toast } from 'sonner';
 
@@ -24,13 +25,14 @@ interface ChatBubbleProps {
   onReply?: (message: Message) => void;
   onForward?: (message: Message) => void;
   onPin?: (message: Message) => void;
-  onDelete?: (messageId: string) => void;
+  onDeleteForMe?: (messageId: string) => void;
+  onDeleteForEveryone?: (messageId: string) => void;
   onEdit?: (message: Message) => void;
   senderName?: string;
   isGroup?: boolean;
 }
 
-export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onDelete, onEdit, senderName, isGroup }: ChatBubbleProps) => {
+export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onDeleteForMe, onDeleteForEveryone, onEdit, senderName, isGroup }: ChatBubbleProps) => {
   const isSent = message.sender === 'me';
   const [isPlaying, setIsPlaying] = useState(false);
   const [showTranslation, setShowTranslation] = useState(false);
@@ -39,6 +41,7 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
   const [showLongPressMenu, setShowLongPressMenu] = useState(false);
   const [showContextMenu, setShowContextMenu] = useState(false);
   const [showEditHistory, setShowEditHistory] = useState(false);
+  const [showDeleteModal, setShowDeleteModal] = useState(false);
   const audioRef = useRef<HTMLAudioElement | null>(null);
   const lastTapRef = useRef<number>(0);
   const longPressTimerRef = useRef<NodeJS.Timeout | null>(null);
@@ -111,11 +114,19 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
   }, [message, haptic]);
 
   const handleDelete = useCallback(() => {
-    haptic.notificationWarning();
-    onDelete?.(message.id);
+    haptic.selectionChanged();
+    setShowDeleteModal(true);
     setShowContextMenu(false);
     setShowLongPressMenu(false);
-  }, [message.id, onDelete, haptic]);
+  }, [haptic]);
+
+  const handleDeleteForMe = useCallback(() => {
+    onDeleteForMe?.(message.id);
+  }, [message.id, onDeleteForMe]);
+
+  const handleDeleteForEveryone = useCallback(() => {
+    onDeleteForEveryone?.(message.id);
+  }, [message.id, onDeleteForEveryone]);
 
   const handleEdit = useCallback(() => {
     haptic.selectionChanged();
@@ -165,6 +176,30 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
     setShowContextMenu(true);
     setShowLongPressMenu(false);
   };
+
+  // Render deleted message
+  if (message.isDeleted) {
+    return (
+      <motion.div
+        initial={{ opacity: 0, y: 10, scale: 0.95 }}
+        animate={{ opacity: 1, y: 0, scale: 1 }}
+        className={cn('flex group', isSent ? 'justify-end' : 'justify-start')}
+      >
+        <div className={cn(
+          'px-4 py-2.5 rounded-2xl bg-muted/30 border border-dashed border-border',
+          isSent ? 'rounded-br-md' : 'rounded-bl-md'
+        )}>
+          <div className="flex items-center gap-2 text-muted-foreground">
+            <Trash2 className="w-4 h-4" />
+            <p className="text-sm italic">This message was deleted</p>
+          </div>
+          <span className="text-[10px] text-muted-foreground block mt-1">
+            {format(message.timestamp, 'HH:mm')}
+          </span>
+        </div>
+      </motion.div>
+    );
+  }
 
   return (
     <motion.div
@@ -512,6 +547,15 @@ export const ChatBubble = ({ message, onReaction, onReply, onForward, onPin, onD
           onClose={() => setShowEditHistory(false)}
           currentContent={message.content}
           editHistory={message.editHistory || []}
+        />
+
+        {/* Delete Confirmation Modal */}
+        <DeleteMessageModal
+          isOpen={showDeleteModal}
+          onClose={() => setShowDeleteModal(false)}
+          onDeleteForMe={handleDeleteForMe}
+          onDeleteForEveryone={handleDeleteForEveryone}
+          isSentByMe={isSent}
         />
       </div>
     </motion.div>
