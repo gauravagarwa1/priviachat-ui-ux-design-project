@@ -49,6 +49,8 @@ export interface Message {
   scheduledFor?: Date; // For scheduled messages
   isEdited?: boolean; // Whether message has been edited
   editHistory?: EditHistoryEntry[]; // Previous versions of the message
+  isDeleted?: boolean; // Whether message was deleted for everyone
+  deletedAt?: Date; // When the message was deleted
 }
 
 export interface Contact {
@@ -122,6 +124,9 @@ interface AppState {
   togglePinMessage: (chatId: string, messageId: string) => void;
   addReaction: (contactId: string, messageId: string, emoji: string) => void;
   editMessage: (chatId: string, messageId: string, newContent: string) => void;
+  deleteMessageForMe: (chatId: string, messageId: string) => void;
+  deleteMessageForEveryone: (chatId: string, messageId: string) => void;
+  setContactTyping: (contactId: string, isTyping: boolean) => void;
 
   // Scheduled Messages
   scheduledMessages: ScheduledMessage[];
@@ -347,6 +352,45 @@ export const useAppStore = create<AppState>((set, get) => ({
         },
       };
     }),
+  deleteMessageForMe: (chatId, messageId) =>
+    set((state) => {
+      const chatMessages = state.messages[chatId] || [];
+      return {
+        messages: {
+          ...state.messages,
+          [chatId]: chatMessages.filter((msg) => msg.id !== messageId),
+        },
+      };
+    }),
+  deleteMessageForEveryone: (chatId, messageId) =>
+    set((state) => {
+      const chatMessages = state.messages[chatId] || [];
+      return {
+        messages: {
+          ...state.messages,
+          [chatId]: chatMessages.map((msg) =>
+            msg.id === messageId
+              ? {
+                  ...msg,
+                  isDeleted: true,
+                  deletedAt: new Date(),
+                  content: 'This message was deleted',
+                  imageUrl: undefined,
+                  audioUrl: undefined,
+                  fileData: undefined,
+                  reactions: [],
+                }
+              : msg
+          ),
+        },
+      };
+    }),
+  setContactTyping: (contactId, isTyping) =>
+    set((state) => ({
+      contacts: state.contacts.map((c) =>
+        c.id === contactId ? { ...c, status: isTyping ? 'typing' : 'online' } : c
+      ),
+    })),
 
   // Folders
   folders: [
