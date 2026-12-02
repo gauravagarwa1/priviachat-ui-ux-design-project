@@ -33,7 +33,7 @@ const AuthPage = () => {
     await new Promise((r) => setTimeout(r, 1500));
     setIsLoading(false);
     setStep('otp');
-    toast.success('OTP sent to your phone!');
+    toast.success('Demo OTP step opened — no SMS was sent.');
   };
 
   const handleVerifyOTP = async (e: React.FormEvent) => {
@@ -46,14 +46,14 @@ const AuthPage = () => {
     await new Promise((r) => setTimeout(r, 1500));
     setIsLoading(false);
     setAuth(phone);
-    toast.success('Welcome to PriviaChat!');
+    toast.success('Demo code accepted — prototype session started.');
     navigate('/chats');
   };
 
   const features = [
-    { icon: Shield, text: 'End-to-end encrypted' },
-    { icon: Eye, text: 'Phone number hidden from all users' },
-    { icon: Lock, text: 'Only add contacts via QR' },
+    { icon: Shield, text: 'Privacy-first interface concept' },
+    { icon: Eye, text: 'Phone number not shown in chat UI' },
+    { icon: Lock, text: 'QR-based contact flow concept' },
   ];
 
   return (
@@ -118,7 +118,7 @@ const AuthPage = () => {
                   </div>
                   <h2 className="text-xl font-bold">Enter your phone</h2>
                   <p className="text-sm text-muted-foreground mt-1">
-                    We'll send you a one-time code
+                    Demo only: enter any six digits. No SMS will be sent.
                   </p>
                 </div>
 
@@ -213,9 +213,9 @@ const AuthPage = () => {
         transition={{ delay: 0.5 }}
         className="text-center text-xs text-muted-foreground pb-8 px-6"
       >
-        Your phone number is never shared with other users.
+        This interface is a front-end prototype; no SMS or messaging provider is connected.
         <br />
-        All messages are end-to-end encrypted.
+        End-to-end encryption and real message delivery are not implemented in this prototype.
       </motion.p>
     </div>
   );
