@@ -15,6 +15,10 @@ jobs:
   capture:
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    env:
+      VITE_SUPABASE_PROJECT_ID: demo-project
+      VITE_SUPABASE_URL: https://demo-project.supabase.co
+      VITE_SUPABASE_PUBLISHABLE_KEY: demo-only-placeholder-key
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
