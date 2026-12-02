@@ -66,7 +66,13 @@ Vite exposes `VITE_*` variables to browser code. A Supabase publishable/anon key
 
 This repository demonstrates the front-end screens and client-side route/state structure. A protected client-side route is not a substitute for server-side authorization. Before treating this as a real messaging product, implement and test identity, message persistence, delivery, abuse prevention, server-side authorization, privacy controls, and an independently reviewed cryptographic design.
 
-No verified browser screenshots or production deployment URL are committed here yet.
+## Browser screenshot
+
+This is a real Chromium capture of the current React sign-in interface, rendered in CI with placeholder Supabase configuration. The UI is a prototype; the screenshot does not demonstrate real SMS delivery, message transport, or end-to-end encryption.
+
+![PriviaChat sign-in screen](docs/screenshots/01-priviachat-auth-screen.png)
+
+No production deployment URL is verified in this README.
 
 ## Repository
 
