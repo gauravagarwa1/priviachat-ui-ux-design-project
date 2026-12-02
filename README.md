@@ -1,73 +1,73 @@
-# Welcome to your Lovable project
+# PriviaChat — Privacy-First Messaging UI Prototype
 
-## Project info
+PriviaChat is a responsive messaging interface prototype exploring a privacy-oriented contact and chat experience. This repository currently contains a React frontend and UI flows; it should not be presented as a production messaging service or as independently audited end-to-end encryption.
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+## Screens and flows
 
-## How can I edit this code?
+- Authentication screen
+- Chats list and individual chat view
+- QR-code contact flow
+- Chat folders
+- Profile and settings screens
+- Protected client-side routes for signed-in demo state
 
-There are several ways of editing your application.
+## Technology
 
-**Use Lovable**
+| Area | Stack |
+| --- | --- |
+| Frontend | React 18, TypeScript, Vite |
+| Routing and state | React Router, Zustand |
+| UI | Tailwind CSS, shadcn/ui, Radix UI, Lucide |
+| Forms and validation | React Hook Form, Zod |
+| Data/query utilities | TanStack Query |
+| Supabase client | `@supabase/supabase-js` (configured through Vite environment variables) |
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+## Run locally
 
-Changes made via Lovable will be committed automatically to this repo.
+Requirements: Node.js and npm.
 
-**Use your preferred IDE**
+```bash
+git clone https://github.com/gauravagarwa1/priviachat-ui-ux-design-project.git
+cd priviachat-ui-ux-design-project
+npm install
+```
 
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
+Create a local environment file from the template:
 
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
+```bash
+cp .env.example .env
+```
 
-Follow these steps:
+Set your own Supabase project values in `.env`, then start the Vite development server:
 
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
+```bash
 npm run dev
 ```
 
-**Edit a file directly in GitHub**
+Useful scripts:
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+```bash
+npm run build
+npm run lint
+npm run preview
+```
 
-**Use GitHub Codespaces**
+## Environment variables
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+```env
+VITE_SUPABASE_PROJECT_ID=your-project-id
+VITE_SUPABASE_URL=https://your-project-id.supabase.co
+VITE_SUPABASE_PUBLISHABLE_KEY=your-supabase-publishable-key
+```
 
-## What technologies are used for this project?
+Vite exposes `VITE_*` variables to browser code. A Supabase publishable/anon key is designed to be client-visible, but access to data must still be protected with correct Row Level Security (RLS) policies and least-privilege database rules. Never put a Supabase service-role key or other server secret in a `VITE_*` variable or commit it to Git.
 
-This project is built with:
+## Project status and security scope
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+This repository demonstrates the front-end screens and client-side route/state structure. A protected client-side route is not a substitute for server-side authorization. Before treating this as a real messaging product, implement and test identity, message persistence, delivery, abuse prevention, server-side authorization, privacy controls, and an independently reviewed cryptographic design.
 
-## How can I deploy this project?
+No verified browser screenshots or production deployment URL are committed here yet.
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+## Repository
 
-## Can I connect a custom domain to my Lovable project?
-
-Yes, you can!
-
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
-
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+[View the source code](https://github.com/gauravagarwa1/priviachat-ui-ux-design-project)
