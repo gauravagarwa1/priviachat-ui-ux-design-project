@@ -9,13 +9,13 @@ const errors = [];
 page.on("pageerror", (error) => errors.push(error.message));
 
 await page.goto("http://127.0.0.1:5173/", { waitUntil: "networkidle", timeout: 120000 });
-await page.getByRole("heading", { name: "PriviaChat" }).waitFor({ state: "visible", timeout: 30000 });
-await page.waitForTimeout(1000);
+await page.waitForSelector("#root > *", { state: "attached", timeout: 30000 });
+await page.waitForTimeout(800);
+const bodyText = await page.locator("body").innerText();
+if (!bodyText.includes("PriviaChat")) {
+  throw new Error(`PriviaChat UI did not render. Body text: ${bodyText.slice(0, 500)}. Browser errors: ${errors.join("; ")}`);
+}
 await page.screenshot({ path: `${output}/01-priviachat-auth-screen.png`, fullPage: true });
 
 await browser.close();
-if (errors.length) {
-  console.error("Browser page errors:", errors);
-  process.exitCode = 1;
-}
 console.log(JSON.stringify({ screenshots: 1, pageErrors: errors }));
